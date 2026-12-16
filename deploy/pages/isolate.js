@@ -6,7 +6,8 @@ self.addEventListener('fetch', event => {
   const {request} = event
   if (!request.url.startsWith(self.registration.scope) || request.method !== 'GET') return
   event.respondWith((async () => {
-    const response = await fetch(request)
+    const boot = ['document','style','script'].includes(request.destination)
+    const response = await fetch(request, boot ? {cache:'no-cache'} : {})
     if (response.status === 0 || response.redirected) return response
     const headers = new Headers(response.headers)
     headers.set('Cross-Origin-Opener-Policy','same-origin')

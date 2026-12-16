@@ -1,4 +1,4 @@
-import {setupFullscreen} from './fullscreen.js'
+import {setupFullscreen,fitGuestDisplay} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
 const $ = id => document.getElementById(id)
@@ -215,6 +215,7 @@ async function launch() {
     $('display').onclick=()=>{show(false);$('screen').focus()}
     $('console').onclick=()=>{show(true);terminal.focus()}
     $('display').click()
+    detach.push(fitGuestDisplay($('screen')))
     detach.push(setupFullscreen($('machine'),$('full')))
     detach.push(setupAssistant({canvas:$('screen'),onType:line=>typeLine($('screen'),line),
       screenshot:()=>guest.screenshot(),onError:e=>{$('tip').textContent=e.message||String(e)}}))

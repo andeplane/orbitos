@@ -88,6 +88,18 @@ try {
   stage = 'start mock machine'
   await page.goto(url)
   await page.locator('#start').click()
+  stage = 'Click coordinates after resizing'
+  for (const [width,height] of [[1280,800],[800,600]]) {
+    await page.evaluate(([w,h])=>{
+      const canvas=document.getElementById('screen')
+      canvas.width=w
+      canvas.height=h
+    },[width,height])
+    await page.waitForFunction(([w,h])=>{
+      const {width:x,height:y}=document.getElementById('screen').getBoundingClientRect()
+      return x>0 && Math.abs(x/y-w/h)<0.001
+    },[width,height])
+  }
   stage = 'Fullscreen denial fallback'
   await page.evaluate(()=>{
     document.getElementById('machine').requestFullscreen=async()=>{throw Error('Unavailable')}

@@ -1,4 +1,4 @@
-import {setupFullscreen} from './fullscreen.js'
+import {setupFullscreen,fitGuestDisplay} from './fullscreen.js'
 import { setupAssistant } from './assist.js'
 import { typeLine } from './keyboard.js'
 import { setupLogin } from './login.mjs'
@@ -152,6 +152,7 @@ async function boot() {
 
     }))
   const canvas = el('screen')
+  detach.push(fitGuestDisplay(el('screen')))
   detach.push(setupFullscreen(el('machine'),el('full')))
   detach.push(setupAssistant({
     canvas,

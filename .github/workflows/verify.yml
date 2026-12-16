@@ -43,10 +43,16 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           CHROME=$(command -v google-chrome) node login-smoke.mjs
+      - name: Verify the local web connector
+        working-directory: deploy/connect
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          npm test
       - name: Check Pages assets and media references
         run: |
           python3 deploy/pages/build.py --launcher-only
           CHROME=$(command -v google-chrome) node deploy/browser64/pages-smoke.mjs
+          CHROME=$(command -v google-chrome) node deploy/browser64/connect-smoke.mjs
           for f in deploy/pages/*.js deploy/pages/*.mjs; do node --check "$f"; done
           mkdir "$RUNNER_TEMP/guest"
           cd "$RUNNER_TEMP/guest"

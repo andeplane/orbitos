@@ -1,6 +1,6 @@
-# Offline OrbitOS demo disk
+# OrbitOS browser demo disk
 
-The x86-64 edition uses an independent Debian 13 desktop installation. It boots with a 40 GiB sparse virtual disk, Xfce, Geany, Firefox ESR and the native OrbitOS service. A local account named `orbit` signs in automatically. Its password and the root password are locked. It has no sudo group membership. SSH, cloud-init, the QEMU guest agent and automated package updates are disabled. The default boot command supplies no network adapter. The browser loader can attach an Ethernet adapter only when you supply a relay. Systemd-networkd discovers that interface and requests an IPv4 address and DNS by DHCP. The guest contains no relay configuration or fallback DNS server. Browser storage belongs to the browser profile, so treat desktop files as visible to anyone who uses that profile.
+The x86-64 edition uses an independent Debian 13 desktop installation. It boots with a 40 GiB sparse virtual disk, Xfce, Geany, Firefox ESR and the native OrbitOS service. A local account named `orbit` signs in automatically. Its password and the root password are locked. It has no sudo group membership. SSH, cloud-init, the QEMU guest agent and automated package updates are disabled. The browser loader provides a virtual Ethernet adapter. Run `npx orbitos-connect` on the host to enable outbound web access. Systemd-networkd discovers that interface and requests an IPv4 address and DNS by DHCP. The guest contains no relay configuration or fallback DNS server. Browser storage belongs to the browser profile, so treat desktop files as visible to anyone who uses that profile.
 
 ## Build and inspect
 
@@ -24,7 +24,7 @@ The Pages build runs the following on Linux with Python 3, gzip, qemu-utils, fdi
 bash deploy/pages-image/workspace.sh --overlay OrbitOS.qcow2.gz workspace.qcow2.gz
 ```
 
-The builder verifies both base hashes, reads back the three changed files and the service link, checks ext4 and compares the resulting disk to the expected sectors. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
+The builder verifies both base hashes, reads back all four changed files (including the rebuilt `web/app.mjs` for onboarding) and the service link, checks ext4 and compares the resulting disk to the expected sectors. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
 
 For a disposable QEMU check, decompress the release as `image-0` and the layer as `disk.qcow2` in a fresh directory. Run `python3 deploy/pages-image/workspace-test.py /path/to/disk.qcow2 /path/to/new-captures` from the repository with qemu-system-x86 installed.
 

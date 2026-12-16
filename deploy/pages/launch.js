@@ -61,6 +61,12 @@ async function setup() {
     return
   }
   sessionStorage.removeItem(key+'.reload')
+  // Keep the one-use code through the isolation reload, then remove it
+  // before opening the disk. No pairing data is kept in browser storage.
+  if (location.hash.startsWith('#connect=')) {
+    pairing = location.hash.slice(9)
+    history.replaceState(null, '', location.pathname + location.search)
+  }
   current = check(local())
   ready = true
   // Start immediately, including on a return visit. Powering off stays off.
@@ -192,19 +198,39 @@ async function workspace(dir, {sha256,bytes}) {
   const file = await dir.getFileHandle('disk.qcow2',{create:true})
   await new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(await file.createWritable())
 }
-function network() {
-  const input = $('relay').value.trim()
-  if (!input) return null
-  let url
-  try { url = new URL(input) } catch { throw Error('Enter a valid secure WebSocket URL for your relay.') }
-  if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash)
-    throw Error('Use a trusted wss:// relay without credentials, query or fragment.')
-  return {relay:url.href}
+let pairing, connection
+async function network() {
+  if (pairing === undefined || connection) return connection ?? null
+  const match = /^(\d{4,5})\.([a-zA-Z0-9_-]{43})$/.exec(pairing)
+  if (!match || +match[1] < 1024 || +match[1] > 65535) throw Error('Reopen the local link printed by orbitos-connect.')
+  const host = '127.0.0.1:' + match[1]
+  let response
+  try {
+    response = await fetch('http://' + host + '/orbitos/v1/pair', {
+      method: 'POST', headers: {'X-Orbit-Pair':match[2]}, credentials:'omit',
+      cache:'no-store', redirect:'error', referrerPolicy:'no-referrer', signal:AbortSignal.timeout(90000)
+    })
+  } catch {
+    throw Error('Allow local network access in Chrome and keep orbitos-connect running. Then try again.')
+  }
+  if (response.status === 409) throw Error('Shut down your other OrbitOS tab, then reopen the local link.')
+  const password = response.ok && (await response.json()).password
+  if (typeof password !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(password))
+    throw Error('The connection request expired. Open the local link printed by orbitos-connect again.')
+  pairing = undefined
+  connection = {relay:'ws://' + host + '/orbitos/v1/',user:'orbit',password}
+  return connection
 }
 async function launch() {
-  const net = network()
-  $('network').textContent = net ? 'Connecting relay' : ''
-  const {createMachine,opfs} = await import('./sdk/packages/sdk/src/index.js')
+  const assets = new URL('./sdk/modules/',location.href).href
+  const {createMachine,opfs,testRelay} = await import('./sdk/packages/sdk/src/index.js')
+  if (pairing !== undefined || connection) status('Connecting through this computer…')
+  const net = await network()
+  if (net) {
+    try { await testRelay({url:net.relay,user:net.user,password:net.password},assets) }
+    catch { throw Error('Could not reach orbitos-connect. Restart the command and open its local link.') }
+  }
+  $('network').textContent = net ? 'Connecting…' : 'Web access off'
   const record = current || await install()
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
@@ -214,10 +240,9 @@ async function launch() {
   await dir.getFileHandle('base.qcow2')
   const guest = vm = await createMachine({
     net, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
-    assets:new URL('./sdk/modules/',location.href).href, memoryMib:2048, cpus:2, screen:'virtio',
+    assets, memoryMib:2048, cpus:2, screen:'virtio',
     varsAt:at('uefi.fd'), disks:[{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
   })
-  $('relay').value=''
   $('machine').inert = true
   $('machine').hidden = false
   const signal = Promise.withResolvers()
@@ -226,7 +251,8 @@ async function launch() {
     detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest),
       desktopHandoff(guest,status,record.workspace), setupPower(record.workspace),
       guest.on('relay', link => {
-        $('network').textContent = net && link && link.state !== 'unset' ? 'Relay ' + link.state : ''
+        if (net) $('network').textContent = link?.state === 'connected' ? 'Connected through this computer'
+          : link?.state === 'connecting' ? 'Connecting…' : 'Connection lost'
       }),
       guest.on('state', value => {
         state(value[0].toUpperCase()+value.slice(1))

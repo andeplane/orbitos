@@ -6,7 +6,7 @@ OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It boots offline unless you supply a trusted WSS relay. Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. For web access, start it with `npx orbitos-connect` on your computer. Keep secrets out of the public demo.
 
 Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
 
@@ -24,7 +24,17 @@ Open **Welcome** again to change the setup. Repeating your answers reopens the s
 
 ## Start with internet
 
-For a connected VM, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
+Shut down any running OrbitOS tab first. With Node.js 22 or newer, run this in **your computer's terminal**.
+
+```sh
+npx orbitos-connect
+```
+
+Allow local network access if Chrome asks. Use the same browser profile to reopen your saved Pages disk. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
+
+## Install apps and use personal accounts
+
+For a separate VM with your own user account, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
 
 For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo disables installers and sign-in, including when a relay is attached.
 

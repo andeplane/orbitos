@@ -37,11 +37,8 @@
               <input id="incoming" type="file" accept=".orbitvm" hidden>
               <button id="remove">Delete disk</button>
             </div>
-            <details><summary>Network</summary>
-              <p>Linux starts offline. For app downloads and sign-in, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">connected edition</a>.</p>
-              <label for="relay">Optional Tidemark relay for the next boot</label>
-              <input id="relay" type="url" autocomplete="off" placeholder="wss://" spellcheck="false">
-              <p>Use only a trusted relay. Keep private files and credentials out of this shared demo.</p>
+            <details><summary>Internet access</summary>
+              <p>Run <code>npx orbitos-connect</code> in your computer’s terminal. It opens OrbitOS with web access using this browser’s saved disk.</p>
             </details>
             <a href="./notices.html" target="_blank" rel="noopener">Credits and sources</a>
           </details>

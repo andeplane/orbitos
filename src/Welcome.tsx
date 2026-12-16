@@ -166,7 +166,7 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
     const app = inventory?.apps.find(entry => entry.app === id)
     const installed = !!app?.installed
     const blocked = inventory?.demo && (!installed || id==='codex' || id==='claude')
-    const label = pending===id ? 'Starting…' : blocked ? 'Offline' : installed ? 'Open' : app?.installable ? 'Install…' : 'Unavailable'
+    const label = pending===id ? 'Starting…' : blocked ? 'Unavailable' : installed ? 'Open' : app?.installable ? 'Install…' : 'Unavailable'
     return <div key={id} className="welcome-app">
       <Icon name={icon} size={19}/>
       <div><strong>{name}</strong><span>{detail}</span></div>
@@ -194,7 +194,7 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
               onChange={e=>edit('company',e.target.value)}/>
           </label>
           <button type="button" className="welcome-solo" onClick={()=>{edit('company','Just me'); go(1)}}>Just me</button>
-          {inventory?.demo && <p className="welcome-hint">This public demo is offline. Use sample details and keep private information out of it.</p>}
+          {inventory?.demo && <p className="welcome-hint">Use sample details. Keep credentials and private work out of this shared demo.</p>}
         </>}
         {step===1 && <>
           <p>{company.trim() && company!=='Just me' ? 'A few ideas for '+company.trim()+'. ' : ''}Choose a role or enter your own.</p>
@@ -241,7 +241,7 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
         {final && <>
           {summary && <p className="welcome-profile">{summary}</p>}
           {goal.trim() && <p className="welcome-goal"><Icon name="task" size={18}/>{goal.trim()}</p>}
-          <p className="welcome-hint">Finish saves your choices locally. Apps are optional and install only when you choose them.</p>
+          <p className="welcome-hint">Finish saves your choices locally.{inventory?.demo === false && ' Apps are optional and install only when you choose them.'}</p>
           <div className="welcome-summary">
             <h3>Suggested tools</h3>
             <button type="button" disabled={!!pending || loading} onClick={()=>{
@@ -251,9 +251,9 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
           {inventory ? <>
             {recommendations(goal,selected).map(appRow)}
             <p className="welcome-hint">{inventory.demo
-              ? 'This public demo has no guest internet access. For downloads and online agents, use the local browser launcher or a native VM.'
+              ? 'App installers are disabled in this demo. Use the local launcher or a native VM to install coding tools and sign in.'
               : 'Downloads need internet access. Sign in to Codex CLI or Claude Code in the terminal after installation.'}</p>
-            {selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
+            {!inventory.demo && selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
           </> : !loading && <p>Refresh to check available apps. You can finish without installing anything.</p>}
         </>}
         {notice && <p className="welcome-feedback" role="status">{notice}</p>}

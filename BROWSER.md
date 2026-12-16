@@ -14,7 +14,7 @@ For the Pages machine, export a backup under **Disk and backups** after shutdown
 
 ## Network and account boundary
 
-GitHub Pages provides static files. The default guest boots with no internet relay. The browser itself can still reach the web. Code served from other projects on the same GitHub Pages origin can access origin storage. **Keep real accounts and confidential work out of the public demo.** Use the connected [local launcher](README.md#start-with-internet) in a dedicated browser profile or use the [persistent VM](FULL-OS.md) for provider accounts. Never expose the local network helper to the public internet.
+GitHub Pages provides static files. The default guest boots with no internet relay. **Guest internet** accepts a trusted Tidemark relay with a `wss://` URL, for one boot. This requires a separate service. No shared relay is provided. The guest can request DHCP when an adapter is attached. The public account remains unprivileged and installer and sign-in controls stay disabled. The first-run guest text describes the default offline configuration. The outer toolbar shows the actual relay state. The browser itself can still reach the web. Code served from other projects on the same GitHub Pages origin can access origin storage. **Keep real accounts and confidential work out of the public demo.** Use the connected [local launcher](README.md#start-with-internet) in a dedicated browser profile or use the [persistent VM](FULL-OS.md) for provider accounts. Never expose the local network helper to the public internet.
 
 The connected browser edition starts a local Tidemark relay and supports package downloads. Installing Docker inside Debian is separate from running the OrbitOS desktop in a Docker container. To try the former in a connected test guest, use Xfce Terminal.
 
@@ -29,6 +29,6 @@ Use [Docker's Debian guide](https://docs.docker.com/engine/install/debian/) if y
 
 ## Browser controls
 
-Use **Full screen** to keep the guest and its controls in view. Escape exits full screen. **Screenshot** downloads the guest display as a PNG. **Assistant** opens an input panel for a focused Linux terminal. Dictation is optional and depends on browser speech recognition. Review the text and confirm the destination. The panel never presses Enter. A browser speech service may process microphone audio. Do not dictate passwords or access codes.
+Use **Full screen** to keep the guest and its controls in view. Escape exits full screen. When the browser declines full screen, the desktop expands within the tab instead. **Screenshot** downloads the guest display as a PNG. **Assistant** (Ctrl+Shift+A) opens an input panel for a focused Linux terminal. **Dictate** (Ctrl+Shift+Space) is optional and depends on browser speech recognition. Review the text and confirm the destination. The panel never presses Enter. A browser speech service may process microphone audio. Do not dictate passwords or access codes.
 
 The full VM needs OPFS, Web Locks, Wasm threads, service workers and cross-origin isolation. Desktop Chrome is the reference browser. Touchscreens, embedded browsers and in-car browsers have varying memory limits and permission policies. Test only when parked.

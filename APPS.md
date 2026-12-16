@@ -39,3 +39,16 @@ For a separate Debian 13 desktop, the script is [deploy/apps/orbit-install](depl
 ## Test without signing in
 
 From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh`. This networked test installs all four tools in a disposable Debian 13 container. It mounts only the installer, read-only, and checks the command paths, desktop launchers and version output. No desktop session or provider credentials are required. A version check cannot verify a graphical session or an authenticated model request.
+
+## Sign in through your regular browser
+
+Use the **connected local launcher** with a new disk and the latest setup CD. The launcher enables **Sign in** when you configure a relay. Wait for desktop installation to finish. Choose **Sign in → Open Serial**, press Enter and sign in as `orbit` with the Linux password you chose. Install the client from Welcome, System or this terminal.
+
+| Account | In Serial | In your regular browser |
+| --- | --- | --- |
+| Anthropic | `orbit-login claude` | Click the printed authorization link and check the host before confirming. After signing in, return the code only to the prompt in Claude Code. See [Anthropic’s remote login steps](https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers). |
+| OpenAI | `orbit-login codex` | Click the device link and enter the one-time code on OpenAI’s site. Device login may need to be enabled for your account or workspace. See [Codex device authentication](https://developers.openai.com/codex/auth/#login-on-headless-devices). |
+
+The launcher recognizes specific provider URLs in xterm. Only a click followed by confirmation opens a tab. It does not monitor the clipboard or transfer access tokens through browser messages. The separate guest Firefox window and Xfce Terminal are pixels on a virtual display. The outer page cannot turn links drawn inside those pixels into clickable text. Use **Serial** for the external browser path.
+
+If a provider changes the link format, check the address and manually open the complete CLI-printed remote link. A URL that sends you to localhost in the outer browser cannot reach a server listening only inside the guest. Use the remote flow, or run `claude auth login` directly in Xfce Terminal to use guest Firefox. End the serial login with `exit` when finished. Protect the guest disk like a signed-in computer.

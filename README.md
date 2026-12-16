@@ -4,15 +4,29 @@
 
 OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on the same objects. A Linux command can switch the visible chart to a table, edit a shared note or run a task and inspect its results.
 
-![Choose your role or open a terminal](docs/images/welcome.png)
+![The company question in Firefox on the Debian desktop running in Chrome](docs/images/pages.png)
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile and select **Start machine**. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It has no internet access. Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile and select **Start machine**. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It boots offline unless you supply a trusted WSS relay. Keep secrets out of the public demo.
+
+Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. **Disk and backups** lets you export your work. Software emulation takes time, especially when Firefox starts inside Debian.
+
+## Make it yours
+
+1. Enter a company, choose **Just me**, or skip the question.
+2. Pick a [suggested role](docs/images/roles.png) or type your own. Local rules recognize a few industry names. No company directory is queried.
+3. Give the first task a name or customize an example.
+4. Choose one or more AI providers, or none. The selection is a preference. Signing in is a separate action.
+5. Review [optional applications](docs/images/recommendations.png). Choosing **Finish** opens a document linked to your working notes and any first task. The first task is a record of your goal with no executable steps until you add them. **Skip all** leaves the sample workspace available.
+
+Open **Welcome** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. A single supported provider becomes the default for the desktop’s **Assist** button on the connected edition. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
 
 ## Start with internet
 
 For a connected VM, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
+
+For an external login, use **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo disables installers and sign-in, including when a relay is attached.
 
 ## Choose where Linux runs
 
@@ -106,3 +120,9 @@ The [optional MCP bridge](MCP.md) connects external clients to the portable desk
 ## Develop
 
 Run `npm ci` and `npm run build` with Node.js 22 or newer to rebuild the desktop. The source kit includes compiled assets. Run `python3 tools/fetch-preview.py` to fetch the optional historical boot assets. Then run `npm run verify` with Chromium and Playwright available to test the portable version. See the individual deployment guides for native and browser VM checks.
+
+## Publish a browser build
+
+The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main, published releases and manual dispatch. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The launcher is independent of the disk installed by a user.
+
+The [image builder](deploy/pages-image/README.md) provides a separate release step for desktop changes. Version 0.1.0 is pinned to the release and SHA-256 in `deploy/pages`. A hosted image update requires a new verified disk and matching sources, then updating the pinned version and digest. A running tab keeps its own writable overlay. Export a backup before clearing site data or testing an upgrade.

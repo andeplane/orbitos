@@ -2,6 +2,15 @@
 
 The goal was a full 64-bit Linux desktop, with browser execution and a common interface for humans and agents. A kernel boot, a working network, a graphical login and a verified application are separate checkpoints.
 
+## Browser deployment
+
+- A regular headless Chromium profile loaded the [Pages site](https://andeplane.github.io/orbitos/). The scoped service worker enabled cross-origin isolation. **Choose disk** imported the release image. Firefox in Xfce reached [company setup](docs/images/pages.png), then the sample workspace. Browser storage tests used a 4 MiB fixture in OPFS with a substitute file picker. Backup, restore and rejection of a corrupted archive passed.
+- Chromium 156 entered and exited [full screen](docs/images/fullscreen.png), downloaded a 1280 × 800 guest PNG and displayed the dictation consent step without activating the microphone. A confirmed draft of 17 characters appeared at the Xfce Terminal prompt with no Enter key sent. The machine powered off. Chrome 159 headless on macOS declined a fullscreen request even on a standalone control page. A launcher test covers the fallback for that case.
+- Two QEMU tests of the same Debian image confirmed an offline boot with loopback only and a separate isolated boot with a DHCP lease. A public WSS relay and external internet access on that image have not been verified.
+- The paired desktop test entered a company, checked role suggestions, provided a custom role, chose a task and selected Anthropic. The first document referenced the new note and task. Reload restored the profile and the same document. The installer was not invoked.
+- On the local launcher, synthetic links passed a Chromium test with a simulated machine and real xterm. It covered a wrapped Claude link, an OpenAI device link, a declined confirmation and three rejected addresses. No provider login or token exchange was attempted. These checks exercise link handling separately from the browser VM boot.
+- A dedicated test CD installed Docker Engine 26.1.5 in a Debian 13 guest running inside Chrome. Docker pulled and ran hello-world. A volume marker survived shutting down the VM, closing Chrome and starting a new browser process with the same profile. That check used the connected relay and a test guest in place of the graphical desktop. Docker is an optional package.
+
 ## 64-bit releases
 
 | Target | Verified behavior | Evidence |
@@ -27,7 +36,7 @@ The current native build passed the welcome and command tests in Chromium. An is
 
 ## Scope
 
-- Chrome executes the 64-bit guest locally. Serving media and connecting to the internet require local helper processes. An initial private browser context ran out of temporary storage during APT installation. Use a regular profile. Software emulation can be slow. The launcher was exercised on a Mac mini. An ARM64 browser guest and VS Code inside the browser VM remain untested.
+- Chrome executes the 64-bit guest locally. Pages serves static media. A network relay is required for guest internet. The connected launcher starts both helpers on loopback. An initial private browser context ran out of temporary storage during APT installation. Use a regular profile. Software emulation can be slow. The launcher was exercised on a Mac mini. An ARM64 browser guest and VS Code inside the browser VM remain untested.
 - Linux VM checks used QEMU. VMware Fusion, Workstation and installation on physical hardware were not tested. The live session is temporary. The stock Debian installer does not preserve OrbitOS.
 - Native UI integration screenshots from the Linux container show the Debian edition of OrbitOS on an Ubuntu kernel. In that test container, Xfce applications were absent. App availability on the full Debian image was tested separately.
 - Cursor’s graphical launch, extension installation, provider sign-in and live AI requests remain unverified. No model or account is connected.

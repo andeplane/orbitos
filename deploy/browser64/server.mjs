@@ -7,6 +7,11 @@ import { pathToFileURL } from 'node:url'
 const assets = new Map([
   ['/', 'index.html'],
   ['/app.mjs', 'app.mjs'],
+  ['/login.mjs', 'login.mjs'],
+  ['/fullscreen.js', '../pages/fullscreen.js'],
+  ['/assist.js', '../pages/assist.js'],
+  ['/assist.css', '../pages/assist.css'],
+  ['/keyboard.js', '../pages/keyboard.js'],
   ['/style.css', 'style.css'],
   ['/xterm.js', 'node_modules/@xterm/xterm/lib/xterm.js'],
   ['/xterm.css', 'node_modules/@xterm/xterm/css/xterm.css']

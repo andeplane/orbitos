@@ -35,7 +35,7 @@ test('No arbitrary local files or uploads', async () => {
 })
 
 test('Firmware runtime and both full-machine families are installed locally', async () => {
-  for (const script of ['/app.mjs', '/xterm.js', '/sdk/packages/sdk/src/index.js']) {
+  for (const script of ['/app.mjs', '/login.mjs', '/fullscreen.js', '/assist.js', '/keyboard.js', '/xterm.js', '/sdk/packages/sdk/src/index.js']) {
     const res = await fetch(app.url + script, {method:'HEAD'})
     assert.equal(res.headers.get('content-type'), 'text/javascript', script)
   }

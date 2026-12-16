@@ -1,3 +1,4 @@
+import {setupFullscreen} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
 const $ = id => document.getElementById(id)
@@ -204,6 +205,7 @@ async function launch() {
     $('display').onclick=()=>{show(false);$('screen').focus()}
     $('console').onclick=()=>{show(true);terminal.focus()}
     $('display').click()
+    detach.push(setupFullscreen($('machine'),$('full')))
     detach.push(setupAssistant({canvas:$('screen'),onType:line=>typeLine($('screen'),line),
       screenshot:()=>guest.screenshot(),onError:e=>{$('tip').textContent=e.message||String(e)}}))
     await Promise.all([guest.start(),signal.promise])
@@ -217,14 +219,6 @@ async function launch() {
   }
 }
 $('start').onclick=()=>locked(launch)
-$('full').disabled=!document.fullscreenEnabled
-$('full').onclick=async()=>{
-  try {
-    if(document.fullscreenElement) await document.exitFullscreen()
-    else await $('machine').requestFullscreen()
-  } catch { $('tip').textContent='Full screen is unavailable in this browser.' }
-}
-document.addEventListener('fullscreenchange',()=>{ $('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen' })
 $('shutdown').onclick=()=>vm?.shutdown().catch(report)
 $('stop').onclick=()=>{ if (confirm('Cut power to the VM? Unsaved changes may be lost.')) vm?.stop() }
 $('save').onclick=()=>locked(async()=>{

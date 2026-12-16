@@ -7,7 +7,7 @@ trap 'umount /mnt/orbit' EXIT
 tar --no-same-owner -xzf /mnt/orbit/orbit.tgz -C /opt/orbit
 chmod -R a+rX /opt/orbit
 cd /opt/orbit/deploy/full
-install -m 0755 ../apps/orbit ../apps/orbit-install ../apps/orbit-assist ../apps/orbit-screenshot ../apps/orbit-shortcuts /usr/local/bin/
+install -m 0755 ../apps/orbit ../apps/orbit-install ../apps/orbit-login ../apps/orbit-assist ../apps/orbit-screenshot ../apps/orbit-shortcuts /usr/local/bin/
 install -D -m 0644 ../apps/orbit-assist.desktop /usr/local/share/applications/orbit-assist.desktop
 install -m 0755 desktop /usr/local/bin/orbit-desktop
 install -m 0644 setup.service /etc/systemd/system/orbit-setup.service

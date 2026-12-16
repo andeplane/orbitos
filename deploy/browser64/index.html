@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/xterm.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assist.css">
   <script src="/xterm.js"></script>
   <script type="module" src="/app.mjs"></script>
 </head>
@@ -26,13 +27,19 @@
       <button class="primary" type="submit" id="start" disabled>Start machine</button>
     </form>
     <section id="machine" hidden>
-      <nav>
+      <nav aria-label="Virtual machine controls">
         <button id="display" aria-pressed="true">Display</button>
         <button id="console" aria-pressed="false">Serial</button>
         <span id="network" aria-live="polite"></span>
+        <button id="assistant" aria-label="Open terminal assistant">Assistant</button>
+        <button id="voice">Dictate</button>
+        <button id="signin" disabled>Sign in</button>
+        <button id="capture">Screenshot</button>
+        <button id="full">Full screen</button>
         <button id="shutdown">Shut down</button>
         <button id="stop">Force off</button>
       </nav>
+      <div id="assistant-root" hidden></div>
       <div id="viewport">
         <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
         <div id="serial" hidden></div>

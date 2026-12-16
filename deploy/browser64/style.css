@@ -1,26 +1,55 @@
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 body { margin:0; background:#0e1725; color:#ecf5ff; font:16px/1.45 system-ui,sans-serif }
-header,nav { display:flex; align-items:center; gap:16px }
-header { padding:17px 4vw; border-bottom:1px solid #314255 }
+body > header, #machine > nav { display:flex; align-items:center; gap:16px }
+body > header { padding:14px 4vw; border-bottom:1px solid #314255 }
 output { margin-left:auto; color:#80e6ca; text-transform:capitalize }
 main { max-width:1350px; width:92%; margin:2.5vh auto }
-form,#error { max-width:510px; margin:4vh auto }
+#configure,#error { max-width:510px; margin:4vh auto }
 h1 { font-size:clamp(24px,4vw,34px); margin:0; letter-spacing:-.03em }
-p,small,header span { color:#a8bbd2 }
-fieldset { margin:0; padding:0; border:0 }
-label { display:block; margin-top:15px; font-weight:600 }
-input,select,button { font:inherit; color:inherit; background:#182638; padding:10px 14px; border:1px solid #34495f; border-radius:8px }
-input,select { display:block; width:100%; margin-top:5px; font-weight:400 }
-input::file-selector-button { margin-right:10px }
-button { cursor:pointer }
-button:hover { border-color:#80e6ca }
-button:disabled { opacity:.5 }
-.primary,button[aria-pressed=true] { background:#80e6ca; color:#0d2932; font-weight:600 }
-.primary { width:100% }
-nav { margin-bottom:12px; gap:8px; flex-wrap:wrap }
-#shutdown { margin-left:auto }
-#viewport { display:grid; place-items:center; background:#080e17; height:calc(100dvh - 210px); min-height:300px; overflow:auto }
-canvas { display:block; max-width:100%; max-height:calc(100dvh - 210px); object-fit:contain }
+#configure :is(p,small),body > header span,#progress { color:#a8bbd2 }
+#configure fieldset { margin:0; padding:0; border:0 }
+#configure label { display:block; margin-top:15px; font-weight:600 }
+#configure :is(input,select,button),#machine > nav button { font:inherit; color:inherit; background:#182638; padding:10px 14px; border:1px solid #34495f; border-radius:8px }
+#configure :is(input,select) { display:block; width:100%; margin-top:5px; font-weight:400 }
+#configure input::file-selector-button { margin-right:10px }
+button { cursor:pointer; font:inherit }
+button:disabled { cursor:default; opacity:.5 }
+#configure button:enabled:hover,#machine > nav button:enabled:hover { border-color:#80e6ca }
+button:focus-visible { outline:3px solid #80e6ca; outline-offset:2px }
+#configure .primary,#machine > nav button[aria-pressed=true],#machine > nav button[aria-expanded=true] { background:#80e6ca; color:#0d2932; font-weight:600 }
+#configure .primary { width:100% }
+#machine { display:flex; flex-direction:column; height:calc(100dvh - 56px - 5vh); min-height:320px; background:#0e1725 }
+#machine > nav { padding-bottom:10px; gap:6px; flex-wrap:wrap; font-size:14px }
+#machine > nav button { padding:8px 11px }
+#network { margin-right:auto; padding-inline:5px; color:#a8bbd2; font-size:13px }
+#viewport { display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:safe center; background:#080e17; flex:1; min-height:0; overflow:auto }
+#screen { display:block; max-width:100%; max-height:100%; object-fit:contain; touch-action:none; user-select:none; outline:none }
 #serial { min-width:800px }
+#progress { font-size:14px; margin:8px 0 0; text-align:center }
+#machine:is(:fullscreen,.expanded) { padding:8px 1vw; min-height:0 }
+#machine:is(:fullscreen,.expanded) #progress { display:none }
+#assist-panel h2 { margin:0; letter-spacing:-.02em }
+#assist-panel button { background:white; border:1px solid #d5d1e8; border-radius:9px; font-weight:600 }
+#assist-panel button:enabled:hover { filter:brightness(.94) }
+#error:empty { display:none }
 #error { color:#ffae99 }
+@media (max-width:800px) {
+  #machine > nav { font-size:12px; gap:5px }
+  #machine > nav button { padding:8px }
+  #network { font-size:12px }
+}
+
+#login{width:min(500px,95vw);background:#152337;color:#edf5ff;border:1px solid #465776;border-radius:16px;padding:24px}
+#login::backdrop{background:#060b18ad}
+#login h2,#login h3{margin:0 0 6px;letter-spacing:-.02em}
+#login form{float:right}
+#login p{color:#c7d5e5;margin:6px 0 18px;font-size:15px}
+#login button{border:0;background:transparent;color:inherit;font-size:20px}
+#login .primary{background:#80e6ca;color:#102338;font-size:15px;padding:10px 16px;border-radius:9px;font-weight:600}
+#login code,#login a{color:#92f1dc}
+#login a{font-size:14px;margin-left:14px}
+
+#machine.expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
+body:has(#machine.expanded){overflow:hidden}
+#machine:is(:fullscreen,.expanded) #screen{width:100%;height:100%;object-fit:contain}

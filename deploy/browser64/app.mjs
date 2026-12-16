@@ -1,3 +1,8 @@
+import {setupFullscreen} from './fullscreen.js'
+import { setupAssistant } from './assist.js'
+import { typeLine } from './keyboard.js'
+import { setupLogin } from './login.mjs'
+
 const el = id => document.getElementById(id)
 const key = 'orbit.v1'
 const saved = JSON.parse(localStorage.getItem(key) || 'null')
@@ -79,7 +84,6 @@ function display(serial) {
 }
 
 function disconnect() {
-  el('display').disabled = el('console').disabled = true
   el('network').textContent = ''
   const old = vm
   vm = null
@@ -89,7 +93,8 @@ function disconnect() {
   old?.dispose()
   release?.()
   release = null
-  el('stop').disabled = el('shutdown').disabled = true
+  for (const button of document.querySelectorAll('#machine nav button')) button.disabled = true
+  if (document.fullscreenElement === el('machine')) document.exitFullscreen().catch(() => {})
 }
 
 function report(error) {
@@ -120,12 +125,17 @@ async function boot() {
   terminal = new window.Terminal({ rows: 28, cols: 100, fontSize: 13, theme: { background: '#080e17' } })
   terminal.open(el('serial'))
   const decoder = new TextDecoder()
-  let tail = ''
+  let tail = '', installing = true
   detach.push(vm.attachScreen(el('screen')), vm.attachTerminal(terminal),
     vm.on('console', bytes => {
+      if (!installing) return
       tail = (tail + decoder.decode(bytes, {stream:true})).slice(-4096)
       const lines = [...tail.matchAll(/OrbitOS Desktop +([^\r\n]+)/g)]
-      if (lines.length) el('progress').textContent = lines.at(-1)[1]
+      if (lines.length) {
+        const step = lines.at(-1)[1]
+        el('progress').textContent = step
+        if (step.includes('Graphical login ready')) { installing = false; tail = '' }
+      }
     }),
     vm.on('relay', link => {
       el('network').textContent = !net || !link || link.state === 'unset' ? 'Offline' : 'Relay ' + link.state
@@ -139,8 +149,20 @@ async function boot() {
     }),
     vm.on('log', line => {
       if (/QuotaExceededError/.test(line)) el('error').textContent = 'The browser refused a disk write. Shut down and free disk space before restarting.'
-      console.debug('Tidemark', line)
+
     }))
+  const canvas = el('screen')
+  detach.push(setupFullscreen(el('machine'),el('full')))
+  detach.push(setupAssistant({
+    canvas,
+    onType: line => typeLine(canvas, line),
+    screenshot: () => vm.screenshot(),
+    onError: error => { el('progress').textContent = error.message || String(error) }
+  }))
+  const hint = el('assistant-root').querySelector('.assist-hint')
+  if (hint) hint.textContent = 'Codex and Claude need working installations and an internet connection. Terminal typing uses the US keyboard layout.'
+  el('signin').disabled = !net
+  detach.push(setupLogin({terminal, enabled: !!net}))
   display(false)
   await vm.start()
 }

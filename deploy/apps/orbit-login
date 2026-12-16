@@ -1,0 +1,21 @@
+#!/bin/sh
+# The CLI prints its own link and handles the response in the same terminal.
+# The browser only offers a link on an explicit click in the serial console.
+set -eu
+case "${1:-}" in
+  codex|claude) ;;
+  *) echo 'Usage: orbit-login {codex|claude}' >&2; exit 2 ;;
+esac
+[ "$#" = 1 ] || exit 2
+[ ! -e /etc/orbitos-demo ] || { echo 'Use the connected browser launcher for sign-in.' >&2; exit 1; }
+[ "$(id -u)" != 0 ] && [ -t 0 ] || { echo 'Run in an interactive terminal as your desktop user.' >&2; exit 1; }
+export PATH="$HOME/.local/bin:$PATH"
+command -v "$1" >/dev/null || { echo "Install it first with orbit-install $1" >&2; exit 1; }
+if [ "$1" = codex ]; then
+    echo 'Enter the device code only on the OpenAI page from this request.'
+    exec codex login --device-auth
+fi
+echo 'Open the link below in your regular browser. Enter the code only at the Claude prompt.'
+unset DISPLAY WAYLAND_DISPLAY
+export BROWSER=/bin/false
+exec claude auth login

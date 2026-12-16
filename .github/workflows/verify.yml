@@ -1,0 +1,52 @@
+name: Verify OrbitOS
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'deploy/pages/**'
+      - 'deploy/browser64/package*.json'
+      - '.github/workflows/pages.yml'
+      - 'web/*.svg'
+      - 'web/LICENSE.*'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Build the desktop and check committed assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          git diff --exit-code --stat -- web
+      - name: Check objects, tasks, browser bridge and desktop commands
+        run: |
+          node --test tests/bridge.test.mjs tests/core.test.mjs tests/runtime.test.mjs
+          BROWSER_PATH=$(command -v google-chrome) node tests/native.mjs
+          sh tests/login.sh
+      - name: Test the loopback launcher and synthetic sign-in links
+        working-directory: deploy/browser64
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          CHROME=$(command -v google-chrome) node login-smoke.mjs
+      - name: Check Pages assets and media references
+        run: |
+          python3 deploy/pages/build.py --launcher-only
+          for f in deploy/pages/*.js deploy/pages/*.mjs; do node --check "$f"; done
+          mkdir "$RUNNER_TEMP/guest"
+          cd "$RUNNER_TEMP/guest"
+          bash "$GITHUB_WORKSPACE/deploy/pages-image/assets.sh" "$GITHUB_WORKSPACE"

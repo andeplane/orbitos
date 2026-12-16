@@ -20,7 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
   build:
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -76,5 +76,10 @@ pgrep -x Xorg > /dev/null
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 20 ? 1 : 0)'
 status "Graphical login ready for orbit. Debian $(dpkg --print-architecture), Node $(node -v), npm $(npm -v)"
 touch /var/lib/orbit-setup/ready
+# Provide the host's user-operated serial terminal with a normal Linux login.
+# Keep the same password and permissions as the graphical session.
+if [ -c /dev/ttyS0 ] && grep -q 'ttyS0' /sys/class/tty/console/active; then
+    systemctl enable --now serial-getty@ttyS0.service
+fi
 systemctl unmask getty@tty1.service
 systemctl disable orbit-setup.service

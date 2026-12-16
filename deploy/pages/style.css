@@ -44,12 +44,16 @@ nav [aria-pressed=true]{background:#dad4ff;color:#241e4b}
 #error{background:#ffede7;color:#72290d;padding:12px 18px;margin:12px auto;max-width:552px;border-radius:12px;overflow-wrap:anywhere}
 @media(max-width:550px){.body,.cover{padding:20px}nav button{font-size:12px;padding:8px}main{padding:16px 10px}header{gap:8px}output{padding-left:8px;font-size:12px}}
 
-#machine:fullscreen{padding:0 1vw;display:flex;flex-direction:column}
-#machine:fullscreen #tip{display:none}
-#machine:fullscreen #viewport{height:auto;min-height:0;flex:1}
-#machine:fullscreen #screen{max-height:calc(100dvh - 56px);max-width:98vw}
+#machine:is(:fullscreen,.expanded){padding:0 1vw;display:flex;flex-direction:column}
+#machine:is(:fullscreen,.expanded) #tip{display:none}
+#machine:is(:fullscreen,.expanded) #viewport{height:auto;min-height:0;flex:1}
+#machine:is(:fullscreen,.expanded) #screen{max-height:calc(100dvh - 56px);max-width:98vw}
 #screen{touch-action:none;user-select:none}
-@media(max-width:760px){#viewport{min-height:150px;height:calc(100dvh - 224px)}#screen{max-height:calc(100dvh - 224px)}nav{justify-content:center}nav span{display:none}#machine:fullscreen #screen{max-height:calc(100dvh - 112px)}}
+@media(max-width:760px){#viewport{min-height:150px;height:calc(100dvh - 224px)}#screen{max-height:calc(100dvh - 224px)}nav{justify-content:center}nav span{display:none}#machine:is(:fullscreen,.expanded) #screen{max-height:calc(100dvh - 112px)}}
 
 #relay{display:block;width:100%;padding:10px 12px;border:1px solid #b5afcc;color:#272444;font:inherit;background:#fff;border-radius:8px;margin-top:6px}
 #network{font-size:13px;color:#dddaf9;padding:0 5px}
+
+#machine.expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
+body:has(#machine.expanded){overflow:hidden}
+#machine:is(:fullscreen,.expanded) #screen{width:100%;height:100%;object-fit:contain}

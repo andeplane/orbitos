@@ -24,7 +24,7 @@ def make_seed(source, iso):
     )
     (source / "user-data").write_bytes((HERE / "user-data").read_bytes())
     files = [HERE / name for name in ("setup.service", "setup", "desktop", "orbit.desktop")]
-    files += [ROOT / "deploy/apps" / name for name in ("orbit", "orbit-install", "orbit-assist", "orbit-screenshot", "orbit-shortcuts", "orbit-assist.desktop")]
+    files += [ROOT / "deploy/apps" / name for name in ("orbit", "orbit-install", "orbit-login", "orbit-assist", "orbit-screenshot", "orbit-shortcuts", "orbit-assist.desktop")]
     files += [ROOT / "package.json"]
     files += sorted((ROOT / "tools").glob("*.mjs"))
     files += sorted((ROOT / "web").rglob("*"))

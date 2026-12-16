@@ -18,7 +18,7 @@ RELEASE = "https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS
 CHUNK = 32 * 1024 * 1024
 ASSETS = (
     "index.html", "style.css", "launch.js", "isolate.js", "vault.mjs",
-    "assist.css", "assist.js", "keyboard.js", "notices.html",
+    "assist.css", "assist.js", "fullscreen.js", "keyboard.js", "notices.html",
 )
 
 

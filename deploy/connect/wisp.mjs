@@ -11,7 +11,7 @@ const TCP = 1, UDP = 2
 const DATAGRAMS = 1, PASSWORD = 2, CONFIRM = 5
 const END = 2, NETWORK_ERROR = 3, INVALID = 0x41, TIMEOUT = 0x43, REFUSED = 0x44
 const BLOCKED = 0x48, THROTTLED = 0x49, AUTH_INVALID = 0xc0, AUTH_REQUIRED = 0xc2
-const MAX_DATA = 16 * 1024, CREDITS = 16, MAX_STREAMS = 48, MAX_QUEUED = 4 * 1024 * 1024
+const MAX_DATA = 16 * 1024, CREDITS = 16, MAX_TCP = 48, MAX_DNS = 64, MAX_QUEUED = 4 * 1024 * 1024
 const RESOLVER = '1.1.1.1'
 // Version, UDP, stream-open confirmation, password required.
 const OFFER = Buffer.from([2, 1, DATAGRAMS, 0, 0, 0, 0, CONFIRM, 0, 0, 0, 0, PASSWORD, 1, 0, 0, 0, 1])
@@ -81,7 +81,7 @@ function dnsQuestion(bytes) {
 
 export function bridge(ws, password) {
   const streams = new Map()
-  let session, blocked, stopped = false
+  let session, blocked, stopped = false, dnsStreams = 0
   let second = Date.now(), connects = 0, questions = 0
   const handshake = setTimeout(() => stop(AUTH_REQUIRED), 5000)
   handshake.unref()
@@ -106,6 +106,7 @@ export function bridge(ws, password) {
     streams.delete(stream.id)
     clearTimeout(stream.timer)
     if (stream.udp) {
+      dnsStreams--
       try { stream.socket.close() } catch { /* Already closed while connecting. */ }
     } else stream.socket.destroy()
     if (reason) send(CLOSE, stream.id, Buffer.from([reason]))
@@ -126,9 +127,9 @@ export function bridge(ws, password) {
     ws.once('close', () => clearTimeout(timer))
   }
 
-  function timeout(stream, ms) {
+  function timeout(stream, ms, reason = TIMEOUT) {
     clearTimeout(stream.timer)
-    stream.timer = setTimeout(() => finish(stream, TIMEOUT), ms)
+    stream.timer = setTimeout(() => finish(stream, reason), ms)
     stream.timer.unref()
   }
 
@@ -157,7 +158,8 @@ export function bridge(ws, password) {
   }
 
   function query(stream, payload) {
-    timeout(stream, 120000)
+    stream.unanswered++
+    timeout(stream, 10000)
     stream.socket.send(payload, error => {
       stream.pending--
       if (error) finish(stream, NETWORK_ERROR)
@@ -167,7 +169,6 @@ export function bridge(ws, password) {
   function open(id, bytes) {
     const reject = reason => send(CLOSE, id, Buffer.from([reason]))
     if (streams.has(id)) return stop(INVALID)
-    if (++connects > 100 || streams.size >= MAX_STREAMS) return reject(THROTTLED)
     if (bytes.length < 8 || bytes.length > 23) return reject(BLOCKED)
     const kind = bytes[5], port = bytes.readUInt16LE(6), host = bytes.toString('latin1', 8)
     // isIPv4 disallows leading zeroes, alternate bases, short forms and
@@ -177,8 +178,13 @@ export function bridge(ws, password) {
     if (udp ? !session.udp || host !== RESOLVER || port !== 53
             : kind !== TCP || (port !== 80 && port !== 443)) return reject(BLOCKED)
 
+    // DNS uses a new source port for many queries. Never let idle lookups
+    // consume the budget for HTTP sockets, or vice versa.
+    if (udp ? dnsStreams >= MAX_DNS : ++connects > 100 || streams.size - dnsStreams >= MAX_TCP)
+      return reject(THROTTLED)
     const socket = udp ? dgram.createSocket('udp4') : net.createConnection({ host, port, family: 4 })
-    const s = { id, socket, udp, pending: 0, consumed: 0, waiting: udp ? [] : null }
+    if (udp) dnsStreams++
+    const s = { id, socket, udp, unanswered: 0, pending: 0, consumed: 0, waiting: udp ? [] : null }
     streams.set(id, s)
     timeout(s, 15000)
     socket.on('error', error => finish(s, error.code === 'ECONNREFUSED' ? REFUSED : NETWORK_ERROR))
@@ -188,7 +194,7 @@ export function bridge(ws, password) {
       clearTimeout(s.timer)
       if (session.confirm) send(CONTINUE, id, WINDOW)
       if (udp && !stopped) {
-        timeout(s, 120000)
+        timeout(s, 10000)
         const pending = s.waiting
         s.waiting = null
         for (const payload of pending) query(s, payload)
@@ -196,7 +202,10 @@ export function bridge(ws, password) {
     })
     if (udp) {
       socket.on('message', bytes => {
-        if (streams.get(id) === s && bytes.length <= 4096) send(DATA, id, bytes)
+        if (streams.get(id) !== s || bytes.length > 4096 || !s.unanswered) return
+        // Briefly allow follow-up questions on the same source port.
+        if (--s.unanswered === 0) timeout(s, 1000, END)
+        send(DATA, id, bytes)
       })
       socket.connect(53, RESOLVER)
     } else {

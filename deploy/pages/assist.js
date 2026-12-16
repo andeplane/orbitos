@@ -3,9 +3,9 @@
 export function setupAssistant({ canvas, onType, onError, screenshot }) {
   const byId = id => document.getElementById(id)
   const root = byId('assistant-root')
-  const toggle = byId('assistant')
-  const capture = byId('capture')
-  const voice = byId('voice')
+  const toggle = byId('assistant') || document.createElement('button')
+  const capture = byId('capture') || document.createElement('button')
+  const voice = byId('voice') || document.createElement('button')
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
   const controller = new AbortController()
   const listen = (element, event, fn, options = {}) =>
@@ -303,7 +303,13 @@ export function setupAssistant({ canvas, onType, onError, screenshot }) {
     }
   })
   listen(window, 'keydown', event => {
-    if (event.isComposing) return
+    if (event.isComposing || document.querySelector('dialog[open]') || canvas.closest('[inert]')) return
+    if (event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && event.code === 'KeyS') {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!event.repeat) capture.click()
+      return
+    }
     const combo = event.ctrlKey && event.shiftKey && !event.metaKey && !event.altKey
     const assistantKey = combo && (event.code === 'KeyA' || event.key.toLowerCase() === 'a')
     const voiceKey = combo && (event.code === 'Space' || event.key === ' ')

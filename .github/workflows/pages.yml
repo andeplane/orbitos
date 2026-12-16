@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - 'deploy/pages/**'
+      - 'deploy/pages-image/workspace*'
+      - 'web/core.mjs'
+      - 'web/seed.mjs'
+      - 'web/icons.mjs'
+      - 'web/runtime.mjs'
       - 'deploy/browser64/package*.json'
       - '.github/workflows/pages.yml'
       - 'web/*.svg'
@@ -39,6 +44,10 @@ jobs:
           package-manager-cache: false
       - name: Install pinned browser dependencies
         run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix deploy/browser64
+      - name: Install tools for the first-boot disk
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-utils e2fsprogs fdisk
       - name: Assemble launcher and verify the release disk
         run: python3 deploy/pages/build.py
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

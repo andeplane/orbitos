@@ -18,9 +18,18 @@ Use a regular desktop Chrome profile, Node.js 22 or later, npm, Python 3, and ei
 
 3. From the project root in another terminal, start the [official Tidemark relay](https://github.com/tidemarksh/tidemark/blob/main/docs/hosting/relay.md) with `sh deploy/relay/start.sh`. It builds the first time. Leave it running while the guest needs internet. The default setup accepts the loader origin at port 8871 and listens on loopback only.
 4. Open [the local loader](http://127.0.0.1:8871/). Choose the QCOW2 image and the generated `../browser-media/seed.iso`. Enter `ws://127.0.0.1:8765/` for the local relay. Choose **Start machine**. Leaving the relay blank gives you an offline boot that can reach the password prompt. The installer needs internet for desktop packages.
-5. Click **Display** and type a new password twice for the Linux user **orbit**. Typing is hidden. The initial keyboard layout is US. Use **Serial** to follow the boot log. Once the graphical login appears, sign in as **orbit**. Follow [the desktop instructions](../../FULL-OS.md#try-the-native-desktop) to try native commands.
+5. Linux fills the tab. Click the Linux screen and type a new password twice when prompted for the Linux user **orbit**. Typing is hidden. The initial keyboard layout is US. Once the graphical login appears, sign in as **orbit**. Follow [the desktop instructions](../../FULL-OS.md#try-the-native-desktop) to try native commands.
 
 If you already have a fresh VMware bundle, use the bundled `seed.iso`. You can convert an unused, flat raw VMware disk with `qemu-img convert -f raw -O qcow2 Orbit-flat.vmdk Orbit.qcow2`. The picker takes a standalone QCOW2 image. Keep the original VM powered off during conversion.
+
+## Machine controls
+
+Press **Ctrl + Alt + M** (**Control + Option + M** on a Mac) or **tap with three fingers** to open the controls. Press **Esc**, select **Close** or tap outside the panel to return to Linux. The display and serial console use the same shortcut. On devices that reserve three-finger gestures for the system, use the keyboard.
+
+- **Serial** shows the boot log and Linux console. Open the controls again and select **Display** to return to the graphical session.
+- **Sign in** opens CLI sign-in instructions when a relay is configured. Start the login yourself in Serial. Check the destination before approving a link. Keep passwords and login codes out of **Assistant** and **Dictate**.
+- **Full screen** requests browser fullscreen. Linux already fills the tab if the browser declines. The launcher asks the guest to match the available space. If a guest keeps its own resolution, the display stretches to fit and may change shape. No desktop pixels are cropped.
+- **Assistant**, **Dictate** and **Screenshot** stay hidden until requested. **Ctrl + Shift + A** toggles Assistant. **Ctrl + Shift + Space** opens dictation options. The browser may use an online speech service if you opt into dictation.
 
 ## Storage and networking
 
@@ -47,10 +56,11 @@ Run from this directory after installing dependencies. The smoke check starts a 
 
 ```sh
 npm test
+node login-smoke.mjs
 npm run smoke -- /path/to/debian-13-generic-amd64.qcow2 /path/to/seed.iso amd64
 ```
 
-The server tests cover loopback restrictions, origin isolation, file access and both machine families. The offline smoke check requires the Debian guest to reach the actual OrbitOS password prompt on its serial console and initialize the display.
+The server tests cover loopback restrictions, origin isolation, file access and both machine families. The login smoke test uses a synthetic guest to exercise edge-to-edge display, keyboard and touch controls, fullscreen fallback, Assistant and provider links without signing in. The offline smoke check requires the Debian guest to reach the actual OrbitOS password prompt on its serial console and fill the tab.
 
 For a network check, stop any existing relay on port 8765 first. Use a new scratch directory and the diagnostic seed generated below. This adds a Python request to Debian’s release index inside the guest, checks TLS, HTTP 200 and the expected signed metadata header, and prints the guest architecture. The check does not authenticate the release signature. The temporary relay accepts the test page’s origin only.
 

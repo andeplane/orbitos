@@ -1,4 +1,4 @@
-import {setupFullscreen,fitGuestDisplay} from './fullscreen.js'
+import { setupFullscreen, fitGuestDisplay } from './fullscreen.js'
 import { setupAssistant } from './assist.js'
 import { typeLine } from './keyboard.js'
 import { setupLogin } from './login.mjs'
@@ -83,6 +83,55 @@ function display(serial) {
   else el('screen').focus()
 }
 
+function setupControls() {
+  const menu = el('vm-controls')
+  const machine = el('machine')
+  const events = new AbortController()
+  const signal = events.signal
+  const close = () => {
+    menu.close()
+    if (el('screen').hidden) terminal?.focus()
+    else el('screen').focus({preventScroll:true})
+  }
+  function toggle() {
+    if (menu.open) return close()
+    if (el('login')?.open) return
+    if (document.pointerLockElement) document.exitPointerLock()
+    if (el('assist-panel') && !el('assist-panel').hidden) el('assist-close').click()
+    menu.showModal()
+  }
+  el('controls-toggle').addEventListener('click', toggle, {signal})
+  window.addEventListener('keydown', event => {
+    if (event.isComposing || el('login')?.open) return
+    const shortcut = event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey && event.code === 'KeyM'
+    if (!shortcut && !(menu.open && event.key === 'Escape')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.repeat) toggle()
+  }, {capture:true, signal})
+  machine.addEventListener('touchstart', event => {
+    if (event.touches.length !== 3 || el('login')?.open) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    toggle()
+  }, {capture:true, passive:false, signal})
+  menu.addEventListener('cancel', event => { event.preventDefault(); close() }, {signal})
+  // Restore guest focus before another dialog, the assistant, or fullscreen
+  // claims this same user gesture. Never synthesize a second button press.
+  menu.addEventListener('click', event => {
+    if (!menu.open) return
+    if (event.target.closest('button:enabled')) return close()
+    if (event.target !== menu) return
+    const box = menu.getBoundingClientRect()
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) close()
+  }, {capture:true, signal})
+  return () => {
+    events.abort()
+    if (menu.open) menu.close()
+  }
+}
+
 function disconnect() {
   el('network').textContent = ''
   const old = vm
@@ -93,8 +142,14 @@ function disconnect() {
   old?.dispose()
   release?.()
   release = null
-  for (const button of document.querySelectorAll('#machine nav button')) button.disabled = true
   if (document.fullscreenElement === el('machine')) document.exitFullscreen().catch(() => {})
+  if (!el('machine').hidden) {
+    el('machine').hidden = true
+    document.body.classList.remove('running')
+    el('stopped').hidden = false
+    el('stopped').before(el('error'))
+    el('reload').focus()
+  }
 }
 
 function report(error) {
@@ -119,6 +174,8 @@ async function boot() {
     cds: [opfs('orbit/seed.iso')], net
   })
   el('configure').hidden = true
+  document.body.classList.add('running')
+  el('vm-controls').append(el('error'))
   el('machine').hidden = false
   el('network').textContent = net ? 'Connecting to relay' : 'Offline'
   el('progress').textContent = 'Click the display to type. Serial shows the boot log.'
@@ -126,6 +183,7 @@ async function boot() {
   terminal.open(el('serial'))
   const decoder = new TextDecoder()
   let tail = '', installing = true
+  detach.push(setupControls())
   detach.push(vm.attachScreen(el('screen')), vm.attachTerminal(terminal),
     vm.on('console', bytes => {
       if (!installing) return
@@ -152,7 +210,7 @@ async function boot() {
 
     }))
   const canvas = el('screen')
-  detach.push(fitGuestDisplay(el('screen')))
+  detach.push(fitGuestDisplay(canvas, vm))
   detach.push(setupFullscreen(el('machine'),el('full')))
   detach.push(setupAssistant({
     canvas,
@@ -180,7 +238,11 @@ el('configure').addEventListener('submit', event => {
 })
 el('display').onclick = () => display(false)
 el('console').onclick = () => display(true)
-el('shutdown').onclick = () => vm?.shutdown().catch(error => { el('error').textContent = error.message })
+el('reload').onclick = () => location.reload()
+el('shutdown').onclick = () => vm?.shutdown().catch(error => {
+  el('error').textContent = error.message
+  if (vm && !el('vm-controls').open && !el('login')?.open) el('vm-controls').showModal()
+})
 el('stop').onclick = () => {
   if (confirm('Cut power to this machine? Unsaved work may be lost.')) vm?.stop()
 }

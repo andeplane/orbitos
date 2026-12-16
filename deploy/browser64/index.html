@@ -24,29 +24,41 @@
       </fieldset>
       <label>Internet relay <small>Optional</small><input id="relay" type="url" autocomplete="off" placeholder="wss://"></label>
       <p>First boot needs a trusted Tidemark relay to download the desktop. Leave this blank for an offline boot to the setup prompt.</p>
+      <p id="guest-help">Linux fills the tab. Press <kbd>Ctrl + Alt + M</kbd> or tap with three fingers for Serial, sign-in, full screen and power controls.</p>
       <button class="primary" type="submit" id="start" disabled>Start machine</button>
     </form>
     <section id="machine" hidden>
-      <nav aria-label="Virtual machine controls">
-        <button id="display" aria-pressed="true">Display</button>
-        <button id="console" aria-pressed="false">Serial</button>
-        <span id="network" aria-live="polite"></span>
-        <button id="assistant" aria-label="Open terminal assistant">Assistant</button>
-        <button id="voice">Dictate</button>
-        <button id="signin" disabled>Sign in</button>
-        <button id="capture">Screenshot</button>
-        <button id="full">Full screen</button>
-        <button id="shutdown">Shut down</button>
-        <button id="stop">Force off</button>
-      </nav>
-      <div id="assistant-root" hidden></div>
       <div id="viewport">
-        <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
+        <canvas id="screen" tabindex="0" aria-label="Virtual machine display" aria-describedby="guest-help" aria-keyshortcuts="Control+Alt+M"></canvas>
         <div id="serial" hidden></div>
       </div>
-      <p id="progress" aria-live="polite"></p>
+      <button id="controls-toggle" aria-haspopup="dialog" aria-controls="vm-controls" aria-keyshortcuts="Control+Alt+M">Machine controls</button>
+      <dialog id="vm-controls" aria-labelledby="controls-title">
+        <div class="controls-heading">
+          <h2 id="controls-title">Machine controls</h2>
+          <button id="dismiss" autofocus>Close</button>
+        </div>
+        <p><span id="network" aria-live="polite"></span> · <kbd>Ctrl + Alt + M</kbd></p>
+        <nav aria-label="Virtual machine controls">
+          <button id="display" aria-pressed="true">Display</button>
+          <button id="console" aria-pressed="false">Serial</button>
+          <button id="full">Full screen</button>
+          <button id="signin" disabled>Sign in</button>
+          <button id="assistant" aria-label="Open terminal assistant">Assistant</button>
+          <button id="voice">Dictate</button>
+          <button id="capture">Screenshot</button>
+          <button id="shutdown">Shut down</button>
+          <button id="stop">Force off</button>
+        </nav>
+        <p id="progress" aria-live="polite"></p>
+      </dialog>
+      <div id="assistant-root" hidden></div>
     </section>
     <div id="error" role="alert"></div>
+    <div id="stopped" hidden>
+      <p>The machine has stopped. Reload to return to setup.</p>
+      <button id="reload">Reload</button>
+    </div>
   </main>
 </body>
 </html>

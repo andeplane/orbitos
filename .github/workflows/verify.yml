@@ -46,6 +46,7 @@ jobs:
       - name: Check Pages assets and media references
         run: |
           python3 deploy/pages/build.py --launcher-only
+          CHROME=$(command -v google-chrome) node deploy/browser64/pages-smoke.mjs
           for f in deploy/pages/*.js deploy/pages/*.mjs; do node --check "$f"; done
           mkdir "$RUNNER_TEMP/guest"
           cd "$RUNNER_TEMP/guest"

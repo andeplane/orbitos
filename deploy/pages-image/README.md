@@ -14,6 +14,20 @@ The build uses the checksum-pinned [Debian cloud artifact from December 9, 2026]
 
 Inspect the QEMU screenshots under `proof-demo`. Boot directly from the disk with no optical drive or relay. The smoke script requests the account identity, network configuration, native platform and shortcut state in a terminal, then asks Geany to launch. The test uses a disposable disk overlay. Add `--isolated-dhcp` to `test.py` to test an isolated QEMU DHCP adapter without a relay or internet access. Successful screenshot collection still requires checking what the screenshots show.
 
+## Browser workspace
+
+Pages uses the pinned v0.1.0 base with a small writable QCOW2 layer for **new installations only**. Its first OrbitOS window runs in a dedicated Firefox kiosk profile. After the paired view connects, a systemd service running as the desktop user emits the fixed string `ORBIT_DESKTOP_READY_V1` on the serial console. This lets the tab show the desktop as soon as it opens. The ordinary browser, Geany, terminal, accounts and network settings remain independent.
+
+The Pages build runs the following on Linux with Python 3, gzip, qemu-utils, fdisk and e2fsprogs. Use a sparse-file capable temporary filesystem with at least 8 GiB free.
+
+```sh
+bash deploy/pages-image/workspace.sh --overlay OrbitOS.qcow2.gz workspace.qcow2.gz
+```
+
+The builder verifies both base hashes, reads back the three changed files and the service link, checks ext4 and compares the resulting disk to the expected sectors. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
+
+For a disposable QEMU check, decompress the release as `image-0` and the layer as `disk.qcow2` in a fresh directory. Run `python3 deploy/pages-image/workspace-test.py /path/to/disk.qcow2 /path/to/new-captures` from the repository with qemu-system-x86 installed.
+
 ## Disk format
 
 `demo/disk-000` and subsequent numbered chunks contain one gzip stream split **after** compression in 32 MiB parts. Concatenate in ascending order, verify the combined checksum and decompress once. The QCOW2 is a standalone image with no backing file. Use a separate per-user writable layer to avoid altering the distributed base.

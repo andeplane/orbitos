@@ -67,6 +67,14 @@ try {
       progress: document.getElementById('progress').textContent,
       error: document.getElementById('error').textContent,
       width: document.getElementById('screen').width,
+      fillsTab: (() => {
+        const screen = document.getElementById('screen')
+        const box = screen.getBoundingClientRect()
+        return box.x===0 && box.y===0 && box.width===innerWidth && box.height===innerHeight &&
+          document.elementFromPoint(0,0)===screen &&
+          document.elementFromPoint(innerWidth-1,innerHeight-1)===screen &&
+          !document.getElementById('vm-controls').open
+      })(),
       serial: window.bootSerial.slice(-190),
       https: window.bootSerial.match(/OrbitOS guest verified HTTPS (x86_64|aarch64) 200/)?.[0],
       failure: window.bootSerial.match(/OrbitOS HTTPS check failed [^\r\n]+/)?.[0]
@@ -78,6 +86,7 @@ try {
     }
     if (observed.error || ['error','stopped'].includes(observed.state)) throw new Error('Machine failed')
     if (!passwordSet && /Set password for orbit/.test(observed.progress) && observed.width >= 640) {
+      if (!observed.fillsTab) throw new Error('Linux display does not cover the tab')
       if (relayPath && !observed.https?.includes(arch === 'amd64' ? 'x86_64' : 'aarch64')) throw new Error('No guest HTTPS confirmation')
       if (!desktop) break
       await page.screenshot({path: 'orbit-setup.png'})

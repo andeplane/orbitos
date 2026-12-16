@@ -1,0 +1,17 @@
+[Unit]
+Description=Report OrbitOS display readiness to the VM console
+After=lightdm.service
+
+[Service]
+Type=simple
+User=orbit
+NoNewPrivileges=yes
+RuntimeMaxSec=10min
+# Logind mounts the user runtime directory during login. An earlier
+# inotify watch on its parent can miss events below the new mount.
+ExecStart=/bin/sh -ec 'until test -f /run/user/1000/orbitos/desktop-ready; do sleep 1; done; echo ORBIT_DESKTOP_READY_V1'
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+
+[Install]
+WantedBy=multi-user.target

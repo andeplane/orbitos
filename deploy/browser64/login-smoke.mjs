@@ -9,8 +9,10 @@ import { serve } from './server.mjs'
 const fakeMachine = `
   export const opfs = () => null
   export function createMachine() {
+    window.guestSizeRequests = []
     return {
       attachScreen: () => () => {},
+      requestScreenSize(...size) { window.guestSizeRequests.push(size) },
       attachTerminal(terminal) {
         window.testTerminal = terminal
         return () => { delete window.testTerminal }
@@ -87,28 +89,71 @@ try {
   })
   stage = 'start mock machine'
   await page.goto(url)
+  assert.equal(await page.locator('#configure').isVisible(),true)
   await page.locator('#start').click()
-  stage = 'Click coordinates after resizing'
-  for (const [width,height] of [[1280,800],[800,600]]) {
+  const menu = page.locator('#vm-controls')
+  async function controls() {
+    await page.keyboard.press('Control+Alt+KeyM')
+    await menu.waitFor({state:'visible'})
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'dismiss')
+  }
+  async function onlyGuest() {
+    await page.waitForFunction(()=>{
+      const canvas = document.getElementById('screen')
+      const box = canvas.getBoundingClientRect()
+      const hidden = selector => !document.querySelector(selector).getClientRects().length
+      return box.left===0 && box.top===0 && box.width===innerWidth && box.height===innerHeight &&
+        getComputedStyle(canvas).objectFit==='fill' &&
+        [ 'body > header', '#configure', '#vm-controls', '#progress', '#assist-panel', '#serial' ].every(hidden) &&
+        !document.querySelector('#controls-toggle').offsetWidth &&
+        [[0,0], [innerWidth-1,innerHeight-1], [innerWidth/2,innerHeight/2]].every(([x,y])=>
+          document.elementFromPoint(x,y)===canvas)
+    })
+  }
+  stage = 'Edge-to-edge guest after resizing'
+  for (const [width,height,guestW,guestH] of [[1280,900,1280,800],[844,390,800,600],[1280,900,1024,768]]) {
+    await page.setViewportSize({width,height})
     await page.evaluate(([w,h])=>{
       const canvas=document.getElementById('screen')
       canvas.width=w
       canvas.height=h
-    },[width,height])
-    await page.waitForFunction(([w,h])=>{
-      const {width:x,height:y}=document.getElementById('screen').getBoundingClientRect()
-      return x>0 && Math.abs(x/y-w/h)<0.001
-    },[width,height])
+    },[guestW,guestH])
+    await onlyGuest()
   }
+  stage = 'Guest resolution request'
+  await page.waitForFunction(()=>window.guestSizeRequests.length>0)
+  stage = 'Keyboard and touch access to machine controls'
+  await controls()
+  await page.keyboard.press('Escape')
+  await onlyGuest()
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'screen')
+  await page.evaluate(()=>{
+    const target = document.getElementById('screen')
+    const touches = [1,2,3].map(identifier=>new Touch({target,identifier,clientX:identifier*20,clientY:20}))
+    target.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,cancelable:true,touches}))
+  })
+  await menu.waitFor({state:'visible'})
+  await page.locator('#dismiss').click()
+  await onlyGuest()
+  stage = 'Assistant from machine controls'
+  await controls()
+  await page.locator('#assistant').click()
+  await page.locator('#assist-text').waitFor({state:'visible'})
+  assert.equal(await menu.isVisible(),false)
+  await page.keyboard.press('Escape')
+  await onlyGuest()
   stage = 'Fullscreen denial fallback'
   await page.evaluate(()=>{
     document.getElementById('machine').requestFullscreen=async()=>{throw Error('Unavailable')}
   })
+  await controls()
   await page.locator('#full').click()
   await page.locator('#machine.expanded').waitFor({state:'visible'})
+  await onlyGuest()
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('#full').getAttribute('aria-pressed'),'false')
   stage = 'Sign in to Serial'
+  await controls()
   await page.getByRole('button',{name:'Sign in',exact:true}).click()
   await page.getByRole('button',{name:'Open Serial',exact:true}).click()
   await page.locator('#serial .xterm-screen').waitFor({state:'visible'})
@@ -140,11 +185,15 @@ try {
   await check(2,0,true,false)
   await check(3,1,true,false)
   await check(4,0,true,false)
+  stage = 'Return to guest from Serial'
+  await controls()
+  await page.locator('#display').click()
+  await onlyGuest()
   stage = 'local-only browser'
   assert.equal(external || failure,false)
   assert.equal(context.pages().length,1)
   assert.equal(page.url(),url + '/')
-  console.log('PASS Sign in, Serial, declined click, approved device and wrapped links, three rejections, loopback only')
+  console.log('PASS Edge-to-edge guest, keyboard and touch controls, assistant, expanded view, sign-in and Serial links, loopback only')
 } catch {
   // Playwright diagnostics can include page content. Report only the test stage.
   console.error('FAIL ' + stage)

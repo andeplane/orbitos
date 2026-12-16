@@ -4,22 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>OrbitOS · Browser desktop</title>
+  <title>OrbitOS</title>
   <link rel="icon" href="./mark.svg">
-  <link rel="stylesheet" href="./xterm.css">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./assist.css">
-  <script src="./xterm.js" defer></script>
-  <script type="module" src="./launch.js?v=3"></script>
+  <script type="module" src="./launch.js"></script>
 </head>
 <body>
   <main>
     <section id="configure" aria-label="OrbitOS startup">
+      <button id="immersive" aria-label="Full screen" title="Full screen" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
       <div class="splash">
-        <svg viewBox="0 0 64 64" width="86" height="86" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
-        <h1>OrbitOS</h1>
+        <div class="wordmark">
+          <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
+          <h1>OrbitOS</h1>
+        </div>
+        <p id="intro">A Linux desktop where you and your AI agents use the same commands.</p>
+        <section id="preview" aria-label="Interactive preview with sample data" hidden></section>
         <progress id="progress" aria-label="Startup progress" max="1"></progress>
         <p id="status" role="status">Starting OrbitOS…</p>
+        <button id="reveal" hidden>Show Linux now</button>
         <div id="idle" hidden>
           <button id="start">Start OrbitOS</button>
           <details id="storage">
@@ -42,18 +48,24 @@
         </div>
       </div>
     </section>
-    <section id="machine" hidden>
-      <nav>
-        <button id="display" aria-pressed="true">Desktop</button><button id="console" aria-pressed="false">Serial</button>
-        <span id="network" aria-live="polite"></span><output id="state" class="visually-hidden" aria-live="polite">Starting</output><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
-      </nav>
-      <div id="assistant-root" hidden></div>
+    <section id="machine" aria-label="OrbitOS" hidden>
       <div id="viewport">
-        <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
-        <div id="serial" hidden></div>
+        <canvas id="screen" tabindex="0" aria-label="OrbitOS desktop" aria-keyshortcuts="Control+Alt+M"></canvas>
       </div>
-      <p id="tip">Keep this tab open. The welcome screen opens automatically on first boot.</p>
+      <dialog id="power" aria-labelledby="power-heading">
+        <form method="dialog">
+          <h2 id="power-heading">OrbitOS</h2>
+          <span id="network" aria-live="polite"></span>
+          <button id="full" type="button">Full screen</button>
+          <button id="app-full" type="button" hidden>Toggle app full screen (F11)</button>
+          <button id="shutdown" type="button">Shut down</button>
+          <button id="stop" type="button">Force power off</button>
+          <button autofocus>Cancel</button>
+        </form>
+      </dialog>
+      <div id="assistant-root" hidden></div>
     </section>
+    <output id="state" class="visually-hidden" aria-live="polite">Starting</output>
     <div id="error" role="alert" hidden></div>
   </main>
 </body>

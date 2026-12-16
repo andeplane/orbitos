@@ -17,7 +17,7 @@ MODULES = ROOT / "deploy/browser64/node_modules"
 RELEASE = "https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS.qcow2.gz"
 CHUNK = 32 * 1024 * 1024
 ASSETS = (
-    "index.html", "style.css", "launch.js", "isolate.js", "vault.mjs",
+    "index.html", "style.css", "launch.js", "preview.js", "startup.js", "isolate.js", "vault.mjs",
     "assist.css", "assist.js", "fullscreen.js", "keyboard.js", "notices.html",
 )
 
@@ -32,21 +32,17 @@ def package(name, version):
 
 def copy_assets(site):
     sdk = package("@tidemarksh/sdk", "0.1.1")
-    xterm = package("@xterm/xterm", "5.5.0")
     for name in ASSETS:
         shutil.copyfile(PAGES / name, site / name)
-    for name in ("fjord.svg", "mark.svg"):
+    for name in ("fjord.svg", "mark.svg", "core.mjs", "runtime.mjs", "seed.mjs", "icons.mjs"):
         shutil.copyfile(ROOT / "web" / name, site / name)
     # Preserve relative SDK imports and the original firmware and GPU notices.
     for directory in ("packages", "modules"):
         shutil.copytree(sdk / directory, site / "sdk" / directory)
-    shutil.copyfile(xterm / "lib/xterm.js", site / "xterm.js")
-    shutil.copyfile(xterm / "css/xterm.css", site / "xterm.css")
     notices = site / "licenses"
     notices.mkdir()
     for name in ("MIT", "APACHE"):
         shutil.copyfile(sdk / f"LICENSE-{name}", notices / f"tidemark-{name}.txt")
-    shutil.copyfile(xterm / "LICENSE", notices / "xterm.txt")
     for name in ("dependencies", "react"):
         shutil.copyfile(ROOT / "web" / f"LICENSE.{name}", notices / f"{name}.txt")
     for path in (
@@ -71,14 +67,25 @@ def split_disk(archive, site, expected):
             parts.append({"path": name, "bytes": len(block), "sha256": sha256(block).hexdigest()})
     if not parts or whole.hexdigest() != expected:
         raise ValueError(f"Release disk SHA-256 mismatch. Expected {expected}, got {whole.hexdigest()}")
-    manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected, "parts": parts}
+    # A small, writable starter layer launches OrbitOS full screen. The
+    # published base and existing browser disks are never rewritten.
+    starter = site.parent / "workspace.qcow2.gz"
+    subprocess.run(["bash", str(PAGES.parent / "pages-image/workspace.sh"), "--overlay",
+                    str(archive), str(starter)], check=True)
+    subprocess.run(["node", str(PAGES.parent / "pages-image/workspace-sdk.test.mjs"),
+                    str(MODULES / "@tidemarksh/sdk"), str(archive), str(starter)], check=True)
+    digest = sha256(starter.read_bytes()).hexdigest()
+    workspace = {"sha256": digest, "bytes": starter.stat().st_size}
+    starter.rename(media / f"workspace-{digest}.gz")
+    manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
+                "parts": parts, "workspace": workspace}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--launcher-only", action="store_true", help="Serve user-supplied disks before a first release")
+    parser.add_argument("--launcher-only", action="store_true", help="Skip the Linux disk for launcher tests")
     parser.add_argument("--disk", type=Path, help="Use a local copy of the pinned .qcow2.gz release")
     parser.add_argument("--output", type=Path, default=ROOT / "site", help="New site directory")
     args = parser.parse_args()

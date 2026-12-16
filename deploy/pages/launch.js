@@ -1,4 +1,5 @@
-import {setupFullscreen,fitGuestDisplay} from './fullscreen.js'
+import {desktopHandoff, setupPower, fullscreen} from './startup.js'
+import {fitGuestDisplay} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
 const $ = id => document.getElementById(id)
@@ -15,10 +16,10 @@ function check(record) {
       record.arch !== 'amd64' || record.version !== 1)) throw Error('Unrecognized disk metadata. No disk was opened.')
   return record
 }
-function progress(done,total) {
+function progress(done,total,action='') {
   $('progress').hidden = false
   $('progress').value = done / total
-  status(size(done) + ' of ' + size(total) + ' · ' + Math.floor(100*done/total) + '%')
+  status(action + size(done) + ' of ' + size(total) + ' · ' + Math.floor(100*done/total) + '%')
 }
 function report(e) {
   if (e?.name === 'AbortError') return
@@ -33,6 +34,7 @@ function paint() {
   $('restore').disabled = active || !!current
   $('remove').disabled = active || !current
   $('idle').hidden = active
+  $('intro').hidden = !active
   $('start').textContent = current ? 'Start OrbitOS' : 'Try again'
   $('usage').textContent = current
     ? 'This browser keeps your work. Export a backup before clearing site data. Backups include everything on your disk.'
@@ -45,7 +47,7 @@ function paint() {
   }
 }
 async function setup() {
-  if (!navigator.serviceWorker || !navigator.storage?.getDirectory || !navigator.locks || !window.Terminal)
+  if (!navigator.serviceWorker || !navigator.storage?.getDirectory || !navigator.locks)
     throw Error('Use a current desktop Chrome browser with site storage enabled.')
   await navigator.serviceWorker.register('./isolate.js', {scope:'./',updateViaCache:'none'})
   await navigator.serviceWorker.ready
@@ -75,6 +77,14 @@ async function locked(fn) {
   $('progress').hidden = false
   status('Starting OrbitOS…')
   const expected = current?.directory
+  const preview = $('preview')
+  const cycle = new AbortController()
+  if (fn === launch) {
+    // The preview is optional. Never make a boot wait on its assets or actions.
+    import('./preview.js').then(({showPreview})=>{
+      if (!cycle.signal.aborted && !$('configure').hidden) showPreview(preview)
+    }).catch(()=>{ preview.hidden = true })
+  }
   try {
     active = true
     paint()
@@ -85,6 +95,9 @@ async function locked(fn) {
     })
   } catch (error) { report(error) }
   finally {
+    cycle.abort()
+    preview.replaceChildren()
+    preview.hidden = $('reveal').hidden = true
     active = false
     $('configure').hidden = false
     $('machine').hidden = true
@@ -128,14 +141,14 @@ async function download(output) {
       controller.enqueue(data)
       offset++
       loaded += data.byteLength
-      progress(loaded,manifest.bytes)
+      progress(loaded,manifest.bytes,'Downloading Linux · ')
     }
   })
   try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output) }
   finally { abort.abort() }
 }
 async function install() {
-  const response = await fetch('./disk.json?v=0.1.0',{cache:'no-store'})
+  const response = await fetch('./disk.json',{cache:'no-store'})
   manifest = response.ok && await response.json()
   if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
   status('Downloading OrbitOS · '+size(manifest.bytes))
@@ -154,7 +167,12 @@ async function install() {
     const data = new DataView(await disk.slice(0,32).arrayBuffer())
     if (data.byteLength<32 || data.getUint32(0)!==0x514649fb || data.getBigUint64(8)!==0n)
       throw Error('The OrbitOS image could not be verified. Retry the download.')
-    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1}
+    // Seed only a brand-new writable disk. Never reapply to saved work.
+    if (manifest.workspace) {
+      $('progress').removeAttribute('value')
+      await workspace(dir, manifest.workspace)
+    }
+    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace}
     localStorage.setItem(key,JSON.stringify(record))
     return record
   } catch (error) {
@@ -162,11 +180,17 @@ async function install() {
     throw error
   }
 }
-function show(serial) {
-  $('screen').hidden = serial
-  $('serial').hidden = !serial
-  $('display').setAttribute('aria-pressed',String(!serial))
-  $('console').setAttribute('aria-pressed',String(serial))
+async function workspace(dir, {sha256,bytes}) {
+  status('Preparing your workspace…')
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid workspace checksum.')
+  const response = await fetch('./media/workspace-'+sha256+'.gz')
+  if (!response.ok) throw Error('Workspace download interrupted. Try again.')
+  const data = await response.arrayBuffer()
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+  if (data.byteLength !== bytes || Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('') !== sha256)
+    throw Error('The workspace could not be verified. Try again.')
+  const file = await dir.getFileHandle('disk.qcow2',{create:true})
+  await new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(await file.createWritable())
 }
 function network() {
   const input = $('relay').value.trim()
@@ -194,15 +218,13 @@ async function launch() {
     varsAt:at('uefi.fd'), disks:[{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
   })
   $('relay').value=''
-  $('configure').hidden=true
-  $('machine').hidden=false
-  document.body.classList.add('running')
-  const terminal = new window.Terminal({rows:28,cols:100,fontSize:13,theme:{background:'#080e17'}})
+  $('machine').inert = true
+  $('machine').hidden = false
   const signal = Promise.withResolvers()
   const detach = []
   try {
-    terminal.open($('serial'))
-    detach.push(guest.attachScreen($('screen')),guest.attachTerminal(terminal),
+    detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest),
+      desktopHandoff(guest,status,record.workspace), setupPower(record.workspace),
       guest.on('relay', link => {
         $('network').textContent = net && link && link.state !== 'unset' ? 'Relay ' + link.state : ''
       }),
@@ -212,20 +234,13 @@ async function launch() {
         if (value==='error') signal.reject(Error('Machine stopped unexpectedly. Reopen the saved disk to retry.'))
       }),
       guest.on('log', line=>{ if (/QuotaExceededError/.test(line)) report(Error('Disk full. Shut down the guest and make room on the host.')) }))
-    $('display').onclick=()=>{show(false);$('screen').focus()}
-    $('console').onclick=()=>{show(true);terminal.focus()}
-    $('display').click()
-    detach.push(fitGuestDisplay($('screen')))
-    detach.push(setupFullscreen($('machine'),$('full')))
     detach.push(setupAssistant({canvas:$('screen'),onType:line=>typeLine($('screen'),line),
-      screenshot:()=>guest.screenshot(),onError:e=>{$('tip').textContent=e.message||String(e)}}))
+      screenshot:()=>guest.screenshot()}))
     await Promise.all([guest.start(),signal.promise])
   } finally {
     vm=null
     for (const remove of detach) remove()
-    terminal.dispose()
     await guest.dispose()
-    $('serial').replaceChildren()
     if (document.fullscreenElement) await document.exitFullscreen()
   }
 }
@@ -256,6 +271,7 @@ $('remove').onclick=()=>locked(async()=>{
 })
 window.addEventListener('beforeunload',e=>{ if(active){e.preventDefault(); e.returnValue=''} })
 window.addEventListener('storage',e=>{if(!active && e.key===key) paint()})
+fullscreen()
 setup().catch(error=>{
   report(error)
   $('progress').hidden = true

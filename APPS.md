@@ -42,7 +42,7 @@ From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh
 
 ## Sign in through your regular browser
 
-Use the **connected local launcher** with a new disk and the latest setup CD. The launcher enables **Sign in** when you configure a relay. Wait for desktop installation to finish. Choose **Sign in → Open Serial**, press Enter and sign in as `orbit` with the Linux password you chose. Install the client from Welcome, System or this terminal.
+Use the **connected local launcher** with a new disk and the latest setup CD. The launcher enables **Sign in** when you configure a relay. Wait for desktop installation to finish. Press **Ctrl+Alt+M** and choose **Sign in → Open Serial**, press Enter and sign in as `orbit` with the Linux password you chose. Install the client from Welcome, System or this terminal.
 
 | Account | In Serial | In your regular browser |
 | --- | --- | --- |

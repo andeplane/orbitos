@@ -41,25 +41,26 @@ export function setupFullscreen(machine, button) {
   }
 }
 
-// The VM converts pointer positions using the element's whole client rect.
-// Keep letterboxing outside that rect, including at non-default browser zoom.
-export function fitGuestDisplay(canvas) {
+// Virtio advertises this mode to Linux. The canvas stays edge to edge while
+// Linux switches modes. Tidemark maps each axis from its full bounding box.
+export function fitGuestDisplay(canvas, guest) {
   const viewport = canvas.parentElement
-  const resize = () => {
-    if (!canvas.width || !canvas.height || !viewport.clientWidth || !viewport.clientHeight) return
-    const scale = Math.min(viewport.clientWidth / canvas.width, viewport.clientHeight / canvas.height)
-    canvas.style.width = (canvas.width * scale) + 'px'
-    canvas.style.height = (canvas.height * scale) + 'px'
+  let timer
+  function resize() {
+    const {clientWidth:w, clientHeight:h} = viewport
+    if (!w || !h) return
+    // Cap emulator work on large monitors. Keep a usable desktop on small ones.
+    const scale = Math.min(1920/w, 1200/h, Math.max(1, 960/w, 640/h))
+    guest.requestScreenSize(Math.round(w*scale/8)*8, Math.round(h*scale))
   }
-  const bounds = new ResizeObserver(resize)
-  const pixels = new MutationObserver(resize)
-  bounds.observe(viewport)
-  pixels.observe(canvas,{attributes:true,attributeFilter:['width','height','hidden']})
+  const observer = new ResizeObserver(() => {
+    clearTimeout(timer)
+    timer = setTimeout(resize, 160)
+  })
+  observer.observe(viewport)
   resize()
   return () => {
-    bounds.disconnect()
-    pixels.disconnect()
-    canvas.style.removeProperty('width')
-    canvas.style.removeProperty('height')
+    observer.disconnect()
+    clearTimeout(timer)
   }
 }

@@ -14,7 +14,7 @@ For the Pages machine, export a backup under **Options** after shutdown. A `.orb
 
 ## Network and account boundary
 
-GitHub Pages provides static files. The default guest boots with no internet relay. After shutting down, **Options → Network** accepts a trusted Tidemark relay with a `wss://` URL, for one boot. This requires a separate service. No shared relay is provided. The guest can request DHCP when an adapter is attached. The public account remains unprivileged and installer and sign-in controls stay disabled. The first-run guest text describes the default offline configuration. The outer toolbar shows the actual relay state. The browser itself can still reach the web. Code served from other projects on the same GitHub Pages origin can access origin storage. **Keep real accounts and confidential work out of the public demo.** Use the connected [local launcher](README.md#start-with-internet) in a dedicated browser profile or use the [persistent VM](FULL-OS.md) for provider accounts. Never expose the local network helper to the public internet.
+GitHub Pages provides static files. The default guest boots with no internet relay. After shutting down, **Options → Network** accepts a trusted Tidemark relay with a `wss://` URL, for one boot. This requires a separate service. No shared relay is provided. The guest can request DHCP when an adapter is attached. The public account remains unprivileged and installer and sign-in controls stay disabled. The first-run guest text describes the default offline configuration. Open the power menu with **Ctrl+Alt+M** to check an active relay. The browser itself can still reach the web. Code served from other projects on the same GitHub Pages origin can access origin storage. **Keep real accounts and confidential work out of the public demo.** Use the connected [local launcher](README.md#start-with-internet) in a dedicated browser profile or use the [persistent VM](FULL-OS.md) for provider accounts. Never expose the local network helper to the public internet.
 
 The connected browser edition starts a local Tidemark relay and supports package downloads. Installing Docker inside Debian is separate from running the OrbitOS desktop in a Docker container. To try the former in a connected test guest, use Xfce Terminal.
 
@@ -27,8 +27,16 @@ sudo docker run --rm hello-world
 
 Use [Docker's Debian guide](https://docs.docker.com/engine/install/debian/) if you want upstream Docker CE packages. The public guest has a locked, unprivileged demo account.
 
+## Starting the desktop
+
+While Linux boots, the preview runs the workspace command engine on a temporary copy of the sample data. Switch the view, change a shared note or run the sample task. No AI account is needed. The preview is discarded when the desktop opens. Select the full-screen icon during startup to hide the outer browser. **Show Linux now** reveals the boot screen if you need to intervene.
+
+On first install, Pages verifies a small [starter disk](deploy/pages-image/README.md#browser-workspace) in addition to the base. It opens OrbitOS in a dedicated full-screen Firefox window. Ordinary Firefox windows keep their usual controls. Saved machines and backups keep their original setup.
+
 ## Browser controls
 
-Use **Full screen** to keep the guest and its controls in view. Escape exits full screen. When the browser declines full screen, the desktop expands within the tab instead. **Screenshot** downloads the guest display as a PNG. **Assistant** (Ctrl+Shift+A) opens an input panel for a focused Linux terminal. **Dictate** (Ctrl+Shift+Space) is optional and depends on browser speech recognition. Review the text and confirm the destination. The panel never presses Enter. A browser speech service may process microphone audio. Do not dictate passwords or access codes.
+The desktop takes the entire tab. Press **Ctrl+Alt+M** (**Control+Option+M** on a Mac) or tap with three fingers for full screen and shutdown. Use **Esc** to dismiss the menu. If an older installation still shows the Firefox address bar, focus the workspace and choose **Toggle app full screen (F11)** in this menu. This sends F11 to the active Linux window. **Ctrl+Alt+S** saves a PNG of the guest display.
+
+**Assistant** (Ctrl+Shift+A) opens an input panel for a focused Linux terminal. **Dictate** (Ctrl+Shift+Space) is optional and depends on browser speech recognition. Review the text and confirm the destination. The panel never presses Enter. A browser speech service may process microphone audio. Do not dictate passwords or access codes.
 
 The full VM needs OPFS, Web Locks, Wasm threads, service workers and cross-origin isolation. Desktop Chrome is the reference browser. Touchscreens, embedded browsers and in-car browsers have varying memory limits and permission policies. Test only when parked.

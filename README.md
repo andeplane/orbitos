@@ -4,13 +4,13 @@
 
 OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on the same objects. A Linux command can switch the visible chart to a table, edit a shared note or run a task and inspect its results.
 
-![The company question in Firefox on the Debian desktop running in Chrome](docs/images/pages.png)
-
 ## Try the browser demo
 
 Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It boots offline unless you supply a trusted WSS relay. Keep secrets out of the public demo.
 
 Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
+
+During startup, switch a chart to a table, change a note used in two documents or run a two-step task. These examples use temporary sample data. Click the full-screen icon to hide the browser. After startup the desktop fills the tab. Press **Ctrl+Alt+M** (Control+Option+M on Mac) or tap with three fingers for power and display options.
 
 ## Make it yours
 
@@ -26,7 +26,7 @@ Open **Welcome** again to change the setup. Repeating your answers reopens the s
 
 For a connected VM, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
 
-For an external login, use **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo disables installers and sign-in, including when a relay is attached.
+For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo disables installers and sign-in, including when a relay is attached.
 
 ## Choose where Linux runs
 
@@ -45,7 +45,7 @@ To build without the prepared kit on macOS, run **Start OrbitOS.command** from t
 
 1. The launcher prepares a Debian cloud disk, checks its SHA-512 against Debian's list and generates a setup CD. It starts the [Tidemark relay](https://github.com/tidemarksh/tidemark/blob/main/docs/hosting/relay.md) on loopback and opens the [browser VM](http://127.0.0.1:8871/). Keep that terminal open. The default guest is AMD64.
 2. Click **Start machine**, then click the graphical display for keyboard input. Make a new password for the Linux user **orbit**. Type it twice. The initial keyboard layout is US and the screen hides passwords.
-3. Debian installs the graphical desktop over the network. Keep the tab active. Use **Serial** to check installation progress. Sign in as **orbit** once the login screen appears.
+3. Debian installs the graphical desktop over the network. Keep the tab active. Use **Ctrl+Alt+M → Serial** to check installation progress. Sign in as **orbit** once the login screen appears.
 4. Use Debian's shutdown command before closing the page. Return with the same browser profile and port to continue. Deleting site data erases the writable virtual disk. Replacing the original setup ISO does not change an already-created machine.
 
 The tab executes the operating system. A local Node process serves its emulator and media. The bundled network relay can reach destinations available to your Mac, including local network services. Only run trusted guest code. The relay opens network connections for the guest and runs only on the same computer. Closing the tab stops the VM. For a machine that works while you close your browser, use the persistent VM or [Docker desktop](DESKTOP-CONTAINER.md).
@@ -123,6 +123,6 @@ Run `npm ci` and `npm run build` with Node.js 22 or newer to rebuild the desktop
 
 ## Publish a browser build
 
-The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main and manual dispatch from main. Pages accepts the main branch. The deployment fails if the release disk is missing or its digest has changed. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The launcher is independent of the disk installed by a user.
+The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main and manual dispatch from main. Pages accepts the main branch. The deployment fails if the release disk is missing or its digest has changed. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The Pages build also prepares the full-screen workspace layer for fresh installations. Existing disks stay intact.
 
 The [image builder](deploy/pages-image/README.md) provides a separate release step for desktop changes. Version 0.1.0 is pinned to the release and SHA-256 in `deploy/pages`. A hosted image update requires a new verified disk and matching sources, then updating the pinned version and digest. A running tab keeps its own writable overlay. Export a backup before clearing site data or testing an upgrade.

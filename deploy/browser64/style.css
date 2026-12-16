@@ -1,44 +1,49 @@
 * { box-sizing:border-box }
 [hidden] { display:none !important }
 body { margin:0; background:#0e1725; color:#ecf5ff; font:16px/1.45 system-ui,sans-serif }
-body > header, #machine > nav { display:flex; align-items:center; gap:16px }
+body > header { display:flex; align-items:center; gap:16px }
 body > header { padding:14px 4vw; border-bottom:1px solid #314255 }
 output { margin-left:auto; color:#80e6ca; text-transform:capitalize }
 main { max-width:1350px; width:92%; margin:2.5vh auto }
-#configure,#error { max-width:510px; margin:4vh auto }
+#configure,#stopped,#error { max-width:510px; margin:4vh auto }
 h1 { font-size:clamp(24px,4vw,34px); margin:0; letter-spacing:-.03em }
-#configure :is(p,small),body > header span,#progress { color:#a8bbd2 }
+#configure :is(p,small),body > header span,#vm-controls p { color:#a8bbd2 }
+kbd { font:550 .94em system-ui,sans-serif; color:#ecf5ff; white-space:nowrap }
 #configure fieldset { margin:0; padding:0; border:0 }
 #configure label { display:block; margin-top:15px; font-weight:600 }
-#configure :is(input,select,button),#machine > nav button { font:inherit; color:inherit; background:#182638; padding:10px 14px; border:1px solid #34495f; border-radius:8px }
+#configure :is(input,select,button),#machine #vm-controls button,#controls-toggle,#reload { font:inherit; color:inherit; background:#182638; padding:10px 14px; border:1px solid #34495f; border-radius:8px }
 #configure :is(input,select) { display:block; width:100%; margin-top:5px; font-weight:400 }
 #configure input::file-selector-button { margin-right:10px }
 button { cursor:pointer; font:inherit }
 button:disabled { cursor:default; opacity:.5 }
-#configure button:enabled:hover,#machine > nav button:enabled:hover { border-color:#80e6ca }
+#configure button:enabled:hover,#machine #vm-controls button:enabled:hover,#reload:hover { border-color:#80e6ca }
 button:focus-visible { outline:3px solid #80e6ca; outline-offset:2px }
-#configure .primary,#machine > nav button[aria-pressed=true],#machine > nav button[aria-expanded=true] { background:#80e6ca; color:#0d2932; font-weight:600 }
+#configure .primary,#machine #vm-controls button[aria-pressed=true] { background:#80e6ca; color:#0d2932; font-weight:600 }
 #configure .primary { width:100% }
-#machine { display:flex; flex-direction:column; height:calc(100dvh - 56px - 5vh); min-height:320px; background:#0e1725 }
-#machine > nav { padding-bottom:10px; gap:6px; flex-wrap:wrap; font-size:14px }
-#machine > nav button { padding:8px 11px }
-#network { margin-right:auto; padding-inline:5px; color:#a8bbd2; font-size:13px }
-#viewport { display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:safe center; background:#080e17; flex:1; min-height:0; overflow:auto }
-#screen { display:block; max-width:100%; max-height:100%; object-fit:contain; touch-action:none; user-select:none; outline:none }
+body.running { overflow:hidden; background:black }
+.running > header { display:none }
+.running main { margin:0; width:100%; max-width:none }
+#machine { position:fixed; inset:0; width:100%; height:100dvh; background:black; padding:0; border:none }
+#viewport { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:safe center; width:100%; height:100%; overflow:auto }
+/* The SDK maps pointer positions against the canvas rectangle. Stretch the
+   element and its bitmap together, leaving no inactive bars or cropped pixels. */
+#screen { display:block; width:100%; height:100%; object-fit:fill; touch-action:none; user-select:none; outline:none }
 #serial { min-width:800px }
-#progress { font-size:14px; margin:8px 0 0; text-align:center }
-#machine:is(:fullscreen,.expanded) { padding:8px 1vw; min-height:0 }
-#machine:is(:fullscreen,.expanded) #progress { display:none }
+#controls-toggle { position:fixed; top:14px; left:14px; z-index:1 }
+#controls-toggle:not(:focus-visible) { width:0; height:0; overflow:hidden; padding:0; border:0; pointer-events:none }
+#vm-controls { width:min(470px,95vw); max-height:92dvh; overflow:auto; background:#101b2c; color:#edf5ff; border:1px solid #40506a; border-radius:16px; padding:21px; font-size:14px }
+#vm-controls::backdrop { background:#060b18a8 }
+.controls-heading { display:flex; justify-content:space-between; align-items:center; gap:15px }
+#controls-title { font-size:20px; margin:0; letter-spacing:-.025em }
+#vm-controls nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr)); gap:8px }
+#machine #vm-controls nav button { padding:10px 6px; min-height:44px }
+#machine #vm-controls #stop { color:#ffb5ab }
+#progress,#vm-controls #error { margin:16px 0 0; overflow-wrap:anywhere }
 #assist-panel h2 { margin:0; letter-spacing:-.02em }
 #assist-panel button { background:white; border:1px solid #d5d1e8; border-radius:9px; font-weight:600 }
 #assist-panel button:enabled:hover { filter:brightness(.94) }
 #error:empty { display:none }
 #error { color:#ffae99 }
-@media (max-width:800px) {
-  #machine > nav { font-size:12px; gap:5px }
-  #machine > nav button { padding:8px }
-  #network { font-size:12px }
-}
 
 #login{width:min(500px,95vw);background:#152337;color:#edf5ff;border:1px solid #465776;border-radius:16px;padding:24px}
 #login::backdrop{background:#060b18ad}
@@ -49,7 +54,3 @@ button:focus-visible { outline:3px solid #80e6ca; outline-offset:2px }
 #login .primary{background:#80e6ca;color:#102338;font-size:15px;padding:10px 16px;border-radius:9px;font-weight:600}
 #login code,#login a{color:#92f1dc}
 #login a{font-size:14px;margin-left:14px}
-
-#machine.expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh}
-body:has(#machine.expanded){overflow:hidden}
-#machine:is(:fullscreen,.expanded) #screen{width:100%;height:100%;object-fit:contain}

@@ -17,7 +17,10 @@ test('Only the loopback address serves an isolated document', async () => {
   assert.equal(response.headers.get('cross-origin-embedder-policy'), 'require-corp')
   assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin')
   assert.equal(response.headers.get('x-frame-options'), 'DENY')
-  assert.match(await response.text(), /Start a 64-bit machine/)
+  const html = await response.text()
+  assert.match(html, /Start a 64-bit machine/)
+  assert.match(html, /Ctrl \+ Alt \+ M/)
+  assert.match(html, /<dialog id="vm-controls" aria-labelledby="controls-title">[\s\S]*id="signin"[\s\S]*id="progress"[\s\S]*<\/dialog>/)
   const badHostStatus = await new Promise((resolve, reject) => {
     request(app.url, { headers: { host: 'example.com' } }, result => {
       result.resume()

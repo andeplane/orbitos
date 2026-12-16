@@ -8,9 +8,9 @@ OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile and select **Start machine**. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It boots offline unless you supply a trusted WSS relay. Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. It boots offline unless you supply a trusted WSS relay. Keep secrets out of the public demo.
 
-Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. **Disk and backups** lets you export your work. Software emulation takes time, especially when Firefox starts inside Debian.
+Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
 
 ## Make it yours
 
@@ -123,6 +123,6 @@ Run `npm ci` and `npm run build` with Node.js 22 or newer to rebuild the desktop
 
 ## Publish a browser build
 
-The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main, published releases and manual dispatch. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The launcher is independent of the disk installed by a user.
+The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main and manual dispatch from main. Pages accepts the main branch. The deployment fails if the release disk is missing or its digest has changed. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The launcher is independent of the disk installed by a user.
 
 The [image builder](deploy/pages-image/README.md) provides a separate release step for desktop changes. Version 0.1.0 is pinned to the release and SHA-256 in `deploy/pages`. A hosted image update requires a new verified disk and matching sources, then updating the pinned version and digest. A running tab keeps its own writable overlay. Export a backup before clearing site data or testing an upgrade.

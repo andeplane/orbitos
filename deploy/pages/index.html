@@ -7,70 +7,52 @@
   <title>OrbitOS · Browser desktop</title>
   <link rel="icon" href="./mark.svg">
   <link rel="stylesheet" href="./xterm.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
   <link rel="stylesheet" href="./assist.css">
   <script src="./xterm.js" defer></script>
-  <script type="module" src="./launch.js"></script>
+  <script type="module" src="./launch.js?v=2"></script>
 </head>
 <body>
-  <header><img src="./mark.svg" width="26" height="26" alt=""><strong>OrbitOS</strong>
-    <output id="state" aria-live="polite">Preparing browser</output>
-    <a href="https://github.com/andeplane/orbitos" target="_blank" rel="noopener">GitHub ↗</a>
-  </header>
   <main>
-    <section id="configure">
-      <div class="cover"><span>Debian 13 &nbsp; / &nbsp; x86-64</span><h1>OrbitOS</h1></div>
-      <div class="body">
-        <h2 id="headline">Your Linux desktop</h2>
-        <p id="intro">Run Debian in this tab. Explore shared documents, run tasks and open a terminal. The demo includes Firefox and Geany. Guest internet is off by default.</p>
-        <div id="primary">
-          <button id="start" disabled>Start machine</button>
-          <span id="size"></span>
+    <section id="configure" aria-label="OrbitOS startup">
+      <div class="splash">
+        <svg viewBox="0 0 64 64" width="86" height="86" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
+        <h1>OrbitOS</h1>
+        <progress id="progress" aria-label="Startup progress" max="1"></progress>
+        <p id="status" role="status">Starting OrbitOS…</p>
+        <div id="idle" hidden>
+          <button id="start">Start OrbitOS</button>
+          <details id="storage">
+            <summary>Options</summary>
+            <p id="usage"></p>
+            <div class="controls">
+              <button id="save">Export backup</button>
+              <button id="restore">Restore backup</button>
+              <input id="incoming" type="file" accept=".orbitvm" hidden>
+              <button id="remove">Delete disk</button>
+            </div>
+            <details><summary>Network</summary>
+              <p>Linux starts offline. For app downloads and sign-in, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">connected edition</a>.</p>
+              <label for="relay">Optional Tidemark relay for the next boot</label>
+              <input id="relay" type="url" autocomplete="off" placeholder="wss://" spellcheck="false">
+              <p>Use only a trusted relay. Keep private files and credentials out of this shared demo.</p>
+            </details>
+            <a href="./notices.html" target="_blank" rel="noopener">Credits and sources</a>
+          </details>
         </div>
-        <progress id="progress" hidden></progress>
-        <p id="status" role="status">Checking browser support…</p>
-        <details>
-          <summary>Guest internet</summary>
-          <p>The tab can download Linux. Programs inside Linux need a network relay to reach the web. Leave this blank to keep the machine offline.</p>
-          <label for="relay">Your trusted Tidemark relay</label>
-          <input id="relay" type="url" autocomplete="off" placeholder="wss://relay.example.org/" spellcheck="false">
-          <p>Optional, for this boot only. The relay can see traffic destinations. Keep accounts and private work out of this shared site. For AI sign-in and app installation, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">local launcher</a>.</p>
-        </details>
-        <details id="storage"><summary>Disk and backups</summary>
-          <p>Your disk stays in this browser profile. Clearing site data can erase it. Other projects on this same GitHub Pages origin can access site storage. Keep secrets out of this demo.</p>
-          <p id="usage"></p>
-          <div class="controls">
-            <button id="save" disabled>Export backup</button>
-            <button id="restore" disabled>Restore backup</button>
-            <input id="incoming" type="file" accept=".orbitvm" hidden>
-            <button id="remove" disabled>Delete disk</button>
-          </div>
-        </details>
-        <details><summary>Bring your own Linux image</summary>
-          <p>Use a standalone AMD64 QCOW2 disk or its gzip archive. This browser makes its own copy. Choose trusted images only. Adding a disk requires an empty workspace.</p>
-          <button id="pick" disabled>Choose disk</button>
-          <input id="base" type="file" accept=".qcow2,.gz" hidden>
-        </details>
-        <details><summary>How to use OrbitOS</summary>
-          <p>Use desktop Chrome. Select the screen to type. The demo signs in locally as <strong>orbit</strong> with no network access by default. The keyboard starts with the US layout.</p>
-          <p>Open Xfce Terminal and try <code>orbit system.describe</code>. In the workspace, press F3 to search for commands. To change the visible chart, run</p>
-          <code>orbit ui.table '{"id":"sky","mode":"table"}'</code>
-          <p>Shut down from inside Debian before closing the tab. For internet access, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">local launcher</a>.</p>
-        </details>
-        <small><a href="./notices.html" target="_blank" rel="noopener">Software credits and sources</a></small>
       </div>
     </section>
     <section id="machine" hidden>
       <nav>
         <button id="display" aria-pressed="true">Desktop</button><button id="console" aria-pressed="false">Serial</button>
-        <span id="network" aria-live="polite">Guest offline</span><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
+        <span id="network" aria-live="polite"></span><output id="state" class="visually-hidden" aria-live="polite">Starting</output><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
       </nav>
       <div id="assistant-root" hidden></div>
       <div id="viewport">
         <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
         <div id="serial" hidden></div>
       </div>
-      <p id="tip">Click the desktop to type. Leave this tab active while Linux starts.</p>
+      <p id="tip">Keep this tab open. The welcome screen opens automatically on first boot.</p>
     </section>
     <div id="error" role="alert" hidden></div>
   </main>

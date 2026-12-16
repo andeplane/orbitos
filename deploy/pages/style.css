@@ -3,45 +3,49 @@
 :root{color:#262442;background:#171933;font:16px/1.48 system-ui,sans-serif}
 body{min-height:100dvh;margin:0;background:linear-gradient(#16153930,#12122b70),url(./fjord.svg) center/cover fixed}
 body.running{background:#111327}
-header,nav,#primary,.controls{display:flex;align-items:center;gap:12px}
-header{padding:12px 3vw;background:#1615319e;color:#fff;border-bottom:1px solid #ffffff24}
-header a{color:#fff;text-decoration:none;margin-left:auto;font-size:14px}
-output{font-size:13px;color:#dedcf6;border-left:1px solid #ffffff5e;padding-left:13px}
-main{padding:clamp(25px,6vh,80px) 16px}
-#configure{max-width:552px;margin:auto;background:#faf9ff;border-radius:22px;overflow:hidden;box-shadow:0 18px 60px #0909234d}
-.cover{padding:28px 32px 34px;background:linear-gradient(105deg,#1b154992,#3021590f),url(./fjord.svg) center 46%/cover;color:white}
-.cover span{font-weight:550;font-size:14px}
-h1{font-size:clamp(42px,7vw,60px);line-height:1;margin:16px 0 4px;letter-spacing:-.05em}
-.body{padding:24px 32px}
-h2{font-size:22px;letter-spacing:-.03em;margin:0}
-p{margin:8px 0 16px;color:#53516e}
-#size,#status,small,#tip{font-size:14px;color:#625f7b}
-#primary{margin:21px 0 10px;flex-wrap:wrap;gap:14px}
+main{padding:24px}
+body:has(#configure){background:linear-gradient(#11143554,#1015346b),url(./fjord.svg) center/cover fixed}
+body.running:has(#configure){background:#111327}
+#configure{display:grid;min-height:calc(100dvh - 48px);place-items:center}
+.splash{max-width:min(440px,100%);color:#fff;text-align:center;filter:drop-shadow(0 2px 15px #11133330)}
+.splash svg{display:block;margin:auto}
+.splash h1{margin:2px 0 24px;font-size:clamp(42px,6vw,62px);letter-spacing:-.055em;line-height:1.1}
+#status{font-size:15px;font-weight:500;margin:14px auto;line-height:1.55;text-shadow:0 1px 6px #141329}
+#tip{font-size:14px}
+#start{font-size:16px;background:#fff;color:#35306a;padding:14px 28px;border:0}
+#idle{margin-top:18px}
+#storage{margin-top:18px}
+#storage[open]{padding:18px;background:#faf9ff;color:#272444;border-radius:16px;text-align:left;font-size:14px}
+#storage details{margin:18px 0 14px}
+#storage p{margin:10px 0}
+summary{font-weight:600;cursor:pointer}
+a{color:#4941a1}
+#remove{color:#a22441}
+.controls,nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 button{font:600 14px/1.2 system-ui,sans-serif;padding:11px 15px;border:1px solid #d5d1e8;border-radius:9px;color:inherit;background:white;cursor:pointer}
 button:disabled{cursor:default;opacity:.55}
 button:enabled:hover{filter:brightness(.94)}
 button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #8873ff;outline-offset:3px}
-#start{padding:14px 26px;background:#5140c5;color:#fff;border-color:#5140c5;font-size:16px}
-#remove{color:#a22441}
-progress{width:100%;accent-color:#5140c5}
-details{border-top:1px solid #dedbea;padding:12px 0;font-size:14px}
-.controls{gap:6px;flex-wrap:wrap}
-summary{font-weight:570;cursor:pointer}
-a{color:#4941a1}
-small a{font-size:12px;color:#696685}
-code{overflow-wrap:anywhere}
+progress{display:block;width:min(280px,74vw);height:5px;margin:0 auto;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#ffffff45}
+progress::-webkit-progress-bar{background:transparent}
+progress::-webkit-progress-value{background:#fff;border-radius:8px}
+progress::-moz-progress-bar{background:#fff;border-radius:8px}
+progress:indeterminate{background:linear-gradient(100deg,#ffffff30 20%,#fff 50%,#ffffff30 80%) 0/240% 100%;animation:scan 1.8s ease infinite}
+@keyframes scan{to{background-position:170%}}
+@media(prefers-reduced-motion:reduce){progress{animation:none!important}}
+.visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .running main{padding:8px 2vw}
 #machine{color:#f6f6ff;background:#111327}
 nav{padding:3px 0 9px;gap:6px;flex-wrap:wrap}
 nav button{background:#232444;border-color:#454765;padding:9px 12px}
 nav span{flex:1}
 nav [aria-pressed=true]{background:#dad4ff;color:#241e4b}
-#viewport{display:grid;justify-items:center;align-items:center;overflow:auto;background:#05060c;min-height:300px;height:calc(100dvh - 165px)}
-#screen{display:block;max-width:96vw;max-height:calc(100dvh - 165px);object-fit:contain;outline:none}
+#viewport{display:grid;justify-items:center;align-items:center;overflow:auto;background:#05060c;min-height:300px;height:calc(100dvh - 112px)}
+#screen{display:block;width:100%;height:100%;max-width:96vw;max-height:calc(100dvh - 112px);object-fit:contain;outline:none}
 #viewport:fullscreen,#viewport:fullscreen #screen{height:100%;width:100%;max-width:100vw;max-height:100dvh}
 #serial{min-width:810px}
 #tip{color:#dfdffc;text-align:center;margin:8px auto}
-#error{background:#ffede7;color:#72290d;padding:12px 18px;margin:12px auto;max-width:552px;border-radius:12px;overflow-wrap:anywhere}
+#error{position:fixed;bottom:16px;left:16px;right:16px;z-index:1001;background:#ffede7;color:#72290d;padding:12px 18px;margin:12px auto;max-width:552px;border-radius:12px;overflow-wrap:anywhere}
 @media(max-width:550px){.body,.cover{padding:20px}nav button{font-size:12px;padding:8px}main{padding:16px 10px}header{gap:8px}output{padding-left:8px;font-size:12px}}
 
 #machine:is(:fullscreen,.expanded){padding:0 1vw;display:flex;flex-direction:column}
@@ -49,7 +53,7 @@ nav [aria-pressed=true]{background:#dad4ff;color:#241e4b}
 #machine:is(:fullscreen,.expanded) #viewport{height:auto;min-height:0;flex:1}
 #machine:is(:fullscreen,.expanded) #screen{max-height:calc(100dvh - 56px);max-width:98vw}
 #screen{touch-action:none;user-select:none}
-@media(max-width:760px){#viewport{min-height:150px;height:calc(100dvh - 224px)}#screen{max-height:calc(100dvh - 224px)}nav{justify-content:center}nav span{display:none}#machine:is(:fullscreen,.expanded) #screen{max-height:calc(100dvh - 112px)}}
+@media(max-width:760px){#viewport{min-height:150px;height:calc(100dvh - 168px)}#screen{max-height:calc(100dvh - 168px)}nav{justify-content:center}nav span{display:none}#machine:is(:fullscreen,.expanded) #screen{max-height:calc(100dvh - 112px)}}
 
 #relay{display:block;width:100%;padding:10px 12px;border:1px solid #b5afcc;color:#272444;font:inherit;background:#fff;border-radius:8px;margin-top:6px}
 #network{font-size:13px;color:#dddaf9;padding:0 5px}

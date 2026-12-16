@@ -9,8 +9,6 @@ on:
       - '.github/workflows/pages.yml'
       - 'web/*.svg'
       - 'web/LICENSE.*'
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions: {}
@@ -42,16 +40,7 @@ jobs:
       - name: Install pinned browser dependencies
         run: npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix deploy/browser64
       - name: Assemble launcher and verify the release disk
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          live=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name=="v0.1.0" and (.draft|not))] | length')
-          if [ "$live" -eq 0 ]; then
-            python3 deploy/pages/build.py --launcher-only
-          else
-            python3 deploy/pages/build.py
-          fi
+        run: python3 deploy/pages/build.py
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site

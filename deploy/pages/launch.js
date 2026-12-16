@@ -28,23 +28,20 @@ function report(e) {
 }
 function paint() {
   current = check(local())
-  $('start').disabled = active || !ready || (!current && !manifest)
+  $('start').disabled = active || !ready
   $('save').disabled = active || !current || !window.showSaveFilePicker
-  $('restore').disabled = $('pick').disabled = active || !!current
+  $('restore').disabled = active || !!current
   $('remove').disabled = active || !current
-  $('start').textContent = current ? 'Continue machine' : 'Start machine'
-  $('size').textContent = current ? 'Saved in this browser' : manifest ? size(manifest.bytes)+' initial download' : 'Choose a disk below'
-  $('headline').textContent = current ? current.name : 'Your Linux desktop'
-  $('usage').textContent = current ? 'Export a backup while the VM is stopped. Backups contain the entire machine, including any passwords and documents. Restore into an empty workspace.' : 'Start a new machine or restore a trusted .orbitvm backup here.'
+  $('idle').hidden = active
+  $('start').textContent = current ? 'Start OrbitOS' : 'Try again'
+  $('usage').textContent = current
+    ? 'This browser keeps your work. Export a backup before clearing site data. Backups include everything on your disk.'
+    : 'Restore a trusted OrbitOS backup or start a new desktop.'
   if (!window.showSaveFilePicker) $('usage').textContent += ' Use desktop Chrome to export backups.'
   if (!active) {
     $('progress').hidden = true
-    if (ready) {
-      state(current ? 'Powered off' : 'Ready')
-      status(current ? 'Reopen the virtual disk in this browser profile.' :
-        manifest ? 'Use desktop Chrome with at least 6 GiB free. Allow a few minutes on first boot.' :
-        'Choose OrbitOS.qcow2.gz below. The first hosted image is being prepared.')
-    }
+    state(current ? 'Powered off' : 'Stopped')
+    status(!$('error').hidden ? 'Startup interrupted' : current ? 'Your desktop is saved in this browser.' : 'Ready to start')
   }
 }
 async function setup() {
@@ -62,18 +59,21 @@ async function setup() {
     return
   }
   sessionStorage.removeItem(key+'.reload')
-  const response = await fetch('./disk.json',{cache:'no-store'})
-  if (response.ok) manifest = await response.json()
-  if (!manifest && !local()) {
-    $('pick').closest('details').open = true
-    $('size').textContent = 'Choose a disk below'
-  }
+  current = check(local())
   ready = true
-  paint()
+  // Start immediately, including on a return visit. Powering off stays off.
+  if (location.hash === '#settings') {
+    paint()
+    $('storage').open = true
+  } else await locked(launch)
 }
 async function locked(fn) {
   if (active) return
   $('error').hidden = true
+  $('error').textContent = ''
+  $('progress').removeAttribute('value')
+  $('progress').hidden = false
+  status('Starting OrbitOS…')
   const expected = current?.directory
   try {
     active = true
@@ -93,35 +93,53 @@ async function locked(fn) {
   }
 }
 async function download(output) {
-  let offset = 0
   const parts = manifest.parts
-  const stream = new ReadableStream({
-    async pull(controller) {
-      if (!parts[offset]) { controller.close(); return }
-      const {path,sha256,bytes} = parts[offset]
-      if (!/^disk-[0-9]+$/.test(path)) throw Error('Invalid disk filename')
-      for (let retry=0; retry<3; retry++) {
-        try {
-          const response = await fetch('./media/'+path, {cache:retry?'reload':'default'})
-          if (!response.ok) throw Error('Download returned HTTP '+response.status)
-          const data = await response.arrayBuffer()
-          const digest = await crypto.subtle.digest('SHA-256', data)
-          if (data.byteLength !== bytes || Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('') !== sha256)
-            throw Error('Disk checksum did not match')
-          controller.enqueue(new Uint8Array(data))
-          offset++
-          progress(parts.slice(0,offset).reduce((n,p)=>n+p.bytes,0),manifest.bytes)
-          return
-        } catch (error) {
-          if (retry===2) throw Error('Could not verify segment '+(offset+1)+'. '+error.message)
-          await new Promise(resolve=>setTimeout(resolve,800))
-        }
+  const abort = new AbortController()
+  const pending = []
+  let offset = 0, sent = 0, loaded = 0
+  async function segment(index) {
+    const {path,sha256,bytes} = parts[index]
+    if (!/^disk-[0-9]+$/.test(path)) throw Error('Invalid disk filename')
+    for (let retry=0; retry<3; retry++) {
+      try {
+        const response = await fetch('./media/'+path, {cache:retry?'reload':'default',signal:abort.signal})
+        if (!response.ok) throw Error('HTTP '+response.status)
+        const data = await response.arrayBuffer()
+        const digest = await crypto.subtle.digest('SHA-256', data)
+        if (data.byteLength !== bytes || Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('') !== sha256)
+          throw Error('Disk checksum did not match')
+        return new Uint8Array(data)
+      } catch (error) {
+        if (abort.signal.aborted) throw error
+        if (retry===2) throw Error('Could not download OrbitOS. '+error.message)
+        await new Promise(resolve=>setTimeout(resolve,800))
       }
     }
+  }
+  // Fetch ahead, keeping the decompressor in order and memory bounded.
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (offset === parts.length) { controller.close(); return }
+      while (pending.length < 3 && sent < parts.length) {
+        pending.push(segment(sent++).catch(error=>({error})))
+      }
+      const data = await pending.shift()
+      if (data.error) throw data.error
+      controller.enqueue(data)
+      offset++
+      loaded += data.byteLength
+      progress(loaded,manifest.bytes)
+    }
   })
-  await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output)
+  try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output) }
+  finally { abort.abort() }
 }
-async function install(file) {
+async function install() {
+  const response = await fetch('./disk.json?v=0.1.0',{cache:'no-store'})
+  manifest = response.ok && await response.json()
+  if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
+  status('Downloading OrbitOS · '+size(manifest.bytes))
+
   const estimate = await navigator.storage.estimate()
   if (estimate.quota - estimate.usage < 6 * 2 ** 30) throw Error('Allow at least 6 GiB of browser storage. Use a normal profile, not an incognito window.')
   const root = await navigator.storage.getDirectory()
@@ -130,23 +148,13 @@ async function install(file) {
   try {
     const handle = await dir.getFileHandle('base.qcow2',{create:true})
     const output = await handle.createWritable()
-    if (!file) {
-      state('Installing Debian')
-      await download(output)
-    } else {
-      state('Copying disk')
-      let done=0
-      let input = file.stream().pipeThrough(new TransformStream({
-        transform(chunk,controller) { controller.enqueue(chunk); progress(done+=chunk.length,file.size) }
-      }))
-      if (/\.gz$/i.test(file.name)) input=input.pipeThrough(new DecompressionStream('gzip'))
-      await input.pipeTo(output)
-    }
+    state('Downloading')
+    await download(output)
     const disk = await handle.getFile()
     const data = new DataView(await disk.slice(0,32).arrayBuffer())
     if (data.byteLength<32 || data.getUint32(0)!==0x514649fb || data.getBigUint64(8)!==0n)
-      throw Error('Select a standalone QCOW2 disk without a backing file.')
-    const record = {uuid:uid(),name:file?.name || 'OrbitOS Desktop',directory,arch:'amd64',version:1}
+      throw Error('The OrbitOS image could not be verified. Retry the download.')
+    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1}
     localStorage.setItem(key,JSON.stringify(record))
     return record
   } catch (error) {
@@ -171,11 +179,13 @@ function network() {
 }
 async function launch() {
   const net = network()
-  $('network').textContent = net ? 'Connecting relay' : 'Guest offline'
+  $('network').textContent = net ? 'Connecting relay' : ''
   const {createMachine,opfs} = await import('./sdk/packages/sdk/src/index.js')
   const record = current || await install()
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
+  status('Starting your desktop…')
+  $('progress').removeAttribute('value')
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(record.directory)
   await dir.getFileHandle('base.qcow2')
   const guest = vm = await createMachine({
@@ -194,7 +204,7 @@ async function launch() {
     terminal.open($('serial'))
     detach.push(guest.attachScreen($('screen')),guest.attachTerminal(terminal),
       guest.on('relay', link => {
-        $('network').textContent = net && link && link.state !== 'unset' ? 'Relay ' + link.state : 'Guest offline'
+        $('network').textContent = net && link && link.state !== 'unset' ? 'Relay ' + link.state : ''
       }),
       guest.on('state', value => {
         state(value[0].toUpperCase()+value.slice(1))
@@ -227,13 +237,11 @@ $('save').onclick=()=>locked(async()=>{
   await exportDisk(current,progress)
 })
 $('restore').onclick=()=>$('incoming').click()
-$('pick').onclick=()=>$('base').click()
-for (const input of ['incoming','base']) $(input).onchange=event=>{
+$('incoming').onchange=event=>{
   const file=event.target.files[0]
   event.target.value=''
   if (!file || current) return
   locked(async()=>{
-    if (input==='base') { await install(file); return }
     state('Restoring')
     const {restoreDisk}=await import('./vault.mjs')
     const record=await restoreDisk(file,progress)
@@ -247,4 +255,12 @@ $('remove').onclick=()=>locked(async()=>{
 })
 window.addEventListener('beforeunload',e=>{ if(active){e.preventDefault(); e.returnValue=''} })
 window.addEventListener('storage',e=>{if(!active && e.key===key) paint()})
-setup().catch(report)
+setup().catch(error=>{
+  report(error)
+  $('progress').hidden = true
+  status('OrbitOS could not start')
+  $('idle').hidden = false
+  $('storage').hidden = true
+  $('start').textContent = 'Reload'
+  $('start').onclick = () => location.reload()
+})

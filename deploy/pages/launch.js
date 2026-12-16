@@ -42,7 +42,7 @@ function paint() {
       state(current ? 'Powered off' : 'Ready')
       status(current ? 'Reopen the virtual disk in this browser profile.' :
         manifest ? 'Use desktop Chrome with at least 6 GiB free. Allow a few minutes on first boot.' :
-        'Load a local Debian disk using “Bring your own Linux image”.')
+        'Choose OrbitOS.qcow2.gz below. The first hosted image is being prepared.')
     }
   }
 }
@@ -63,6 +63,10 @@ async function setup() {
   sessionStorage.removeItem(key+'.reload')
   const response = await fetch('./disk.json',{cache:'no-store'})
   if (response.ok) manifest = await response.json()
+  if (!manifest && !local()) {
+    $('pick').closest('details').open = true
+    $('size').textContent = 'Choose a disk below'
+  }
   ready = true
   paint()
 }
@@ -155,7 +159,18 @@ function show(serial) {
   $('display').setAttribute('aria-pressed',String(!serial))
   $('console').setAttribute('aria-pressed',String(serial))
 }
+function network() {
+  const input = $('relay').value.trim()
+  if (!input) return null
+  let url
+  try { url = new URL(input) } catch { throw Error('Enter a valid secure WebSocket URL for your relay.') }
+  if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash)
+    throw Error('Use a trusted wss:// relay without credentials, query or fragment.')
+  return {relay:url.href}
+}
 async function launch() {
+  const net = network()
+  $('network').textContent = net ? 'Connecting relay' : 'Guest offline'
   const {createMachine,opfs} = await import('./sdk/packages/sdk/src/index.js')
   const record = current || await install()
   const at = name => opfs(record.directory+'/'+name)
@@ -163,10 +178,11 @@ async function launch() {
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(record.directory)
   await dir.getFileHandle('base.qcow2')
   const guest = vm = await createMachine({
-    uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
+    net, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
     assets:new URL('./sdk/modules/',location.href).href, memoryMib:2048, cpus:2, screen:'virtio',
     varsAt:at('uefi.fd'), disks:[{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
   })
+  $('relay').value=''
   $('configure').hidden=true
   $('machine').hidden=false
   document.body.classList.add('running')
@@ -176,6 +192,9 @@ async function launch() {
   try {
     terminal.open($('serial'))
     detach.push(guest.attachScreen($('screen')),guest.attachTerminal(terminal),
+      guest.on('relay', link => {
+        $('network').textContent = net && link && link.state !== 'unset' ? 'Relay ' + link.state : 'Guest offline'
+      }),
       guest.on('state', value => {
         state(value[0].toUpperCase()+value.slice(1))
         if (value==='stopped') signal.resolve()

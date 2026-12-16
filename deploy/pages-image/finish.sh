@@ -22,12 +22,40 @@ printf '[Seat:*]\nuser-session=xfce\nautologin-user=orbit\nautologin-user-timeou
 printf 'APT::Periodic::Enable "0";\n' >etc/apt/apt.conf.d/99offline-demo
 etc=etc/systemd/system
 for unit in ssh.service ssh.socket sshd.service getty@tty1.service serial-getty@ttyS0.service systemd-networkd-wait-online.service \
-    systemd-networkd.service systemd-networkd.socket systemd-resolved.service systemd-timesyncd.service \
+    qemu-guest-agent.service systemd-timesyncd.service \
     networking.service NetworkManager.service NetworkManager-wait-online.service \
     apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service; do
     ln -sf /dev/null "$etc/$unit"
 done
-: >etc/resolv.conf
+# The default loader supplies no adapter. A user-supplied relay can add one.
+install -d -m0755 etc/systemd/resolved.conf.d "$etc/multi-user.target.wants"
+for unit in systemd-networkd.service systemd-resolved.service; do
+    test -f "usr/lib/systemd/system/$unit"
+    ln -sf "/usr/lib/systemd/system/$unit" "$etc/multi-user.target.wants/$unit"
+done
+cat >etc/systemd/network/10-orbit.network <<'NETWORK'
+[Match]
+Name=en* eth*
+Type=ether
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+DHCP=ipv4
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+LLMNR=no
+MulticastDNS=no
+
+[DHCPv4]
+UseDNS=yes
+UseNTP=no
+UseHostname=no
+SendHostname=no
+NETWORK
+printf '[Resolve]\nFallbackDNS=\nLLMNR=no\nMulticastDNS=no\n' >etc/systemd/resolved.conf.d/90-orbit.conf
+ln -sf /run/systemd/resolve/stub-resolv.conf etc/resolv.conf
 ln -sf /usr/lib/systemd/system/graphical.target "$etc/default.target"
 ln -sf /usr/lib/systemd/system/lightdm.service "$etc/display-manager.service"
 test -e usr/lib/systemd/system/lightdm.service

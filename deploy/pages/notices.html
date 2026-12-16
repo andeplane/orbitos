@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Software credits and sources · OrbitOS</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    article {max-width:43rem;margin:auto;padding:clamp(1.25rem,5vw,3rem);background:#faf9ff;border-radius:22px}
+    h1 {font-size:clamp(2rem,5vw,3rem);margin-top:0}
+    h2 {margin-top:1.6rem}
+    li {margin:.4rem 0}
+  </style>
+</head>
+<body>
+  <header><img src="./mark.svg" width="26" height="26" alt=""><strong>OrbitOS</strong>
+    <a href="./">Return to launcher</a>
+  </header>
+  <main>
+    <article>
+      <h1>Software credits and sources</h1>
+      <p>The browser launcher runs a customized Debian 13 desktop on a virtual x86-64 machine.
+        Explore the <a href="https://github.com/andeplane/orbitos">OrbitOS source</a>
+        or inspect the <a href="./disk.json">disk checksums</a>.</p>
+      <h2>Desktop and operating system</h2>
+      <p>The <a href="https://github.com/andeplane/orbitos/releases/tag/v0.1.0">v0.1.0 release</a>
+        contains the guest disk, six Debian source archive parts, and the files below.
+        The guest also stores package copyrights under <code>/usr/share/doc</code>
+        and shared license texts under <code>/usr/share/common-licenses</code>.</p>
+      <ul>
+        <li><a href="https://github.com/andeplane/orbitos/releases/download/v0.1.0/SOURCE-README.md">Instructions for rebuilding and verifying the guest</a></li>
+        <li><a href="https://github.com/andeplane/orbitos/releases/download/v0.1.0/SOURCE-SHA256SUMS">Source checksums</a></li>
+        <li><a href="https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS-Debian-metadata.tar.xz">Debian package inventory, license texts and source index</a></li>
+        <li><a href="https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS-demo-build-source.tar.gz">OrbitOS desktop source and image build scripts</a></li>
+        <li>Desktop licenses for <a href="./licenses/react.txt">React</a> and
+          <a href="./licenses/dependencies.txt">other dependencies</a></li>
+      </ul>
+      <h2>Browser runtime</h2>
+      <p><a href="https://github.com/tidemarksh/tidemark">Tidemark SDK 0.1.1</a>
+        provides the virtual machine and display. The SDK offers a choice of
+        <a href="./licenses/tidemark-MIT.txt">MIT</a> or
+        <a href="./licenses/tidemark-APACHE.txt">Apache 2.0</a> terms.</p>
+      <ul>
+        <li><a href="./sdk/modules/THIRD-PARTY-NOTICES.txt">WebAssembly module notices</a></li>
+        <li><a href="./sdk/modules/x86_64-q35/firmware/NOTICE.txt">x86-64 firmware notices</a>,
+          <a href="./sdk/modules/x86_64-q35/firmware/LICENSES/edk2-License.txt">EDK II</a>
+          and <a href="./sdk/modules/x86_64-q35/firmware/LICENSES/CryptoPkg_Library_OpensslLib_openssl-LICENSE.txt">OpenSSL</a></li>
+        <li>Graphics notices for <a href="./sdk/modules/gpu/venus/NOTICE.txt">Venus</a>
+          and <a href="./sdk/modules/gpu/virgl/NOTICE.txt">VirGL</a></li>
+        <li><a href="https://github.com/xtermjs/xterm.js">xterm.js 5.5.0</a>
+          provides the serial terminal under the <a href="./licenses/xterm.txt">MIT license</a>.</li>
+      </ul>
+    </article>
+  </main>
+</body>
+</html>

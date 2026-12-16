@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Build the self-contained Pages site after npm ci in deploy/browser64."""
+
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+PAGES = Path(__file__).resolve().parent
+ROOT = PAGES.parents[1]
+MODULES = ROOT / "deploy/browser64/node_modules"
+RELEASE = "https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS.qcow2.gz"
+CHUNK = 32 * 1024 * 1024
+ASSETS = (
+    "index.html", "style.css", "launch.js", "isolate.js", "vault.mjs",
+    "assist.css", "assist.js", "keyboard.js", "notices.html",
+)
+
+
+def package(name, version):
+    folder = MODULES / name
+    metadata = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+    if metadata.get("name") != name or metadata.get("version") != version:
+        raise ValueError(f"Expected {name}@{version}. Run npm ci --prefix deploy/browser64")
+    return folder
+
+
+def copy_assets(site):
+    sdk = package("@tidemarksh/sdk", "0.1.1")
+    xterm = package("@xterm/xterm", "5.5.0")
+    for name in ASSETS:
+        shutil.copyfile(PAGES / name, site / name)
+    for name in ("fjord.svg", "mark.svg"):
+        shutil.copyfile(ROOT / "web" / name, site / name)
+    # Preserve relative SDK imports and the original firmware and GPU notices.
+    for directory in ("packages", "modules"):
+        shutil.copytree(sdk / directory, site / "sdk" / directory)
+    shutil.copyfile(xterm / "lib/xterm.js", site / "xterm.js")
+    shutil.copyfile(xterm / "css/xterm.css", site / "xterm.css")
+    notices = site / "licenses"
+    notices.mkdir()
+    for name in ("MIT", "APACHE"):
+        shutil.copyfile(sdk / f"LICENSE-{name}", notices / f"tidemark-{name}.txt")
+    shutil.copyfile(xterm / "LICENSE", notices / "xterm.txt")
+    for name in ("dependencies", "react"):
+        shutil.copyfile(ROOT / "web" / f"LICENSE.{name}", notices / f"{name}.txt")
+    for path in (
+        "sdk/packages/sdk/src/index.js", "sdk/modules/x86_64-q35/machine.json",
+        "sdk/modules/THIRD-PARTY-NOTICES.txt", "sdk/modules/x86_64-q35/firmware/NOTICE.txt",
+    ):
+        if not (site / path).is_file():
+            raise FileNotFoundError(path)
+
+
+def split_disk(archive, site, expected):
+    # launch.js verifies each part, then decompresses the concatenation once.
+    media = site / "media"
+    media.mkdir()
+    whole = sha256()
+    parts = []
+    with archive.open("rb") as source:
+        while block := source.read(CHUNK):
+            whole.update(block)
+            name = f"disk-{len(parts):03d}"
+            (media / name).write_bytes(block)
+            parts.append({"path": name, "bytes": len(block), "sha256": sha256(block).hexdigest()})
+    if not parts or whole.hexdigest() != expected:
+        raise ValueError(f"Release disk SHA-256 mismatch. Expected {expected}, got {whole.hexdigest()}")
+    manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected, "parts": parts}
+    (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--launcher-only", action="store_true", help="Serve user-supplied disks before a first release")
+    parser.add_argument("--disk", type=Path, help="Use a local copy of the pinned .qcow2.gz release")
+    parser.add_argument("--output", type=Path, default=ROOT / "site", help="New site directory")
+    args = parser.parse_args()
+    expected = (PAGES / "disk.sha256").read_text(encoding="ascii").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        parser.error("deploy/pages/disk.sha256 must contain one SHA-256 digest")
+    if args.output.exists():
+        parser.error(f"Choose a new output directory. {args.output} already exists.")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.output.parent) as temp:
+        site = Path(temp) / "site"
+        site.mkdir()
+        copy_assets(site)
+        if args.launcher_only:
+            (site / "disk.json").write_text("null\n", encoding="ascii")
+            site.rename(args.output)
+            print(f"Built launcher {args.output}")
+            return
+        archive = args.disk
+        if archive is None:
+            archive = Path(temp) / "OrbitOS.qcow2.gz"
+            subprocess.run([
+                "curl", "--disable", "--fail", "--location", "--silent", "--show-error",
+                "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+                "--output", str(archive), RELEASE,
+            ], check=True)
+        split_disk(archive, site, expected)
+        site.rename(args.output)
+    print(f"Built {args.output}")
+
+
+if __name__ == "__main__":
+    main()

@@ -48,9 +48,9 @@ const {run,register}=system
 const list=()=>system.state.objects
 const get=(id?:string)=>list().find(o=>o.id===id)
 const byRef=(o:Item)=>o.refs.map(id=>get(id)!).filter(Boolean)
-let route:Route={view:'collection',id:list()[0]?.id}
-const previous:Route[]=[]
 const platform=native?await run('desktop.platform'):null
+let route:Route={view:'collection',id:get(platform?.profile?.documentId)?.id??list()[0]?.id}
+const previous:Route[]=[]
 let modal:Modal|undefined=platform?.firstRun?{kind:'welcome'}:undefined
 let hidden=false,zoom=false,sidebar=innerWidth>760
 let position:{x:number,y:number}|undefined

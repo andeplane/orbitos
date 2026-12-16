@@ -50,3 +50,6 @@ nav [aria-pressed=true]{background:#dad4ff;color:#241e4b}
 #machine:fullscreen #screen{max-height:calc(100dvh - 56px);max-width:98vw}
 #screen{touch-action:none;user-select:none}
 @media(max-width:760px){#viewport{min-height:150px;height:calc(100dvh - 224px)}#screen{max-height:calc(100dvh - 224px)}nav{justify-content:center}nav span{display:none}#machine:fullscreen #screen{max-height:calc(100dvh - 112px)}}
+
+#relay{display:block;width:100%;padding:10px 12px;border:1px solid #b5afcc;color:#272444;font:inherit;background:#fff;border-radius:8px;margin-top:6px}
+#network{font-size:13px;color:#dddaf9;padding:0 5px}

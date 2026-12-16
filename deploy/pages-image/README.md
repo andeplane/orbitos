@@ -1,6 +1,6 @@
 # Offline OrbitOS demo disk
 
-The x86-64 edition uses an independent Debian 13 desktop installation. It boots with a 40 GiB sparse virtual disk, Xfce, Geany, Firefox ESR and the native OrbitOS service. A local account named `orbit` signs in automatically. Its password and the root password are locked. It has no sudo group membership. SSH, cloud-init, network configuration and automated package updates are disabled. The boot command supplies no network adapter. Browser storage belongs to the browser profile, so treat desktop files as visible to anyone who uses that profile.
+The x86-64 edition uses an independent Debian 13 desktop installation. It boots with a 40 GiB sparse virtual disk, Xfce, Geany, Firefox ESR and the native OrbitOS service. A local account named `orbit` signs in automatically. Its password and the root password are locked. It has no sudo group membership. SSH, cloud-init, the QEMU guest agent and automated package updates are disabled. The default boot command supplies no network adapter. The browser loader can attach an Ethernet adapter only when you supply a relay. Systemd-networkd discovers that interface and requests an IPv4 address and DNS by DHCP. The guest contains no relay configuration or fallback DNS server. Browser storage belongs to the browser profile, so treat desktop files as visible to anyone who uses that profile.
 
 ## Build and inspect
 
@@ -12,7 +12,7 @@ bash build.sh /absolute/path/to/OrbitOS /absolute/path/to/new-output
 
 The build uses the checksum-pinned [Debian cloud artifact from December 9, 2026](https://cloud.debian.org/images/cloud/trixie/20261209-2687/) and Debian's signed APT repositories. It preserves the BIOS and EFI partitions and the root filesystem identity, rebuilding the root volume from the installed guest tree. The staged Orbit files exclude preview machine binaries, development credentials and host configuration. The graphical login, keyboard shortcuts and desktop service all run as the local user. Apt package versions change as Debian updates its repositories, and filesystem timestamps and metadata vary between builds. Use each release's package and source inventories when auditing specific shipped bits.
 
-Inspect the QEMU screenshots under `proof-demo`. Boot directly from the disk with no optical drive or relay. The smoke script requests the account identity, network configuration, native platform and shortcut state in a terminal, then asks Geany to launch. The test uses a disposable disk overlay. Successful screenshot collection still requires checking what the screenshots show.
+Inspect the QEMU screenshots under `proof-demo`. Boot directly from the disk with no optical drive or relay. The smoke script requests the account identity, network configuration, native platform and shortcut state in a terminal, then asks Geany to launch. The test uses a disposable disk overlay. Add `--isolated-dhcp` to `test.py` to test an isolated QEMU DHCP adapter without a relay or internet access. Successful screenshot collection still requires checking what the screenshots show.
 
 ## Disk format
 

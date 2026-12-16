@@ -11,65 +11,139 @@ const catalog = {
 }
 type AppId = keyof typeof catalog
 type App = {app:string, installed:boolean, installable:boolean}
-type Role = {name:string, icon:string, suggestion:AppId[], heading:string}
-
-const roles:Role[] = [
-  {name:'Developer', icon:'code', suggestion:['vscode','cursor'], heading:'Tools for developers'},
-  {name:'Agent builder', icon:'terminal', suggestion:['codex','claude'], heading:'Tools for agent builders'},
-  {name:'Writer or researcher', icon:'document', suggestion:['geany','vscode'], heading:'Tools for writing and research'}
+type Profile = {company:string, role:string, goal:string, providers:string}
+const fields = ['company','role','goal','providers'] as const
+const empty:Profile = {company:'', role:'', goal:'', providers:''}
+const vendors = ['OpenAI','Anthropic','xAI']
+const titles = [
+  'Which company do you work for?',
+  'What’s your role?',
+  'What do you want to work on?',
+  'Which AI providers do you use?',
+  'Your OrbitOS workspace'
 ]
-const ids = Object.keys(catalog) as AppId[]
 const message = (err:unknown) => err instanceof Error ? err.message : String(err)
+const split = (value:string) => [...new Set(value.split(',').map(v=>v.trim()).filter(Boolean))]
+
+function rolesFor(company:string) {
+  if (/cognite|industrial|energy|petroleum|manufactur/i.test(company))
+    return ['Industrial data engineer','Reliability engineer','Solutions architect','Data scientist','Software developer','Product manager']
+  if (/agribip|agri|farm|grower|harvest/i.test(company))
+    return ['Farm manager','Agronomist','Field technician','Equipment operator','Operations planner','Software developer']
+  return ['Software developer','Product manager','Designer','Researcher','Data analyst','Operations lead']
+}
+
+function examplesFor(role:string) {
+  if (/farm|agronom|field tech|equipment|grower/i.test(role))
+    return ['Plan this week’s field visits','Compare yields across fields','Schedule equipment maintenance']
+  if (/reliability|industrial|solutions architect/i.test(role))
+    return ['Review equipment downtime','Build a sensor data pipeline','Map assets to maintenance records']
+  if (/developer|programmer|engineer|architect|agent/i.test(role))
+    return ['Build an app prototype','Automate code reviews','Investigate a failing test']
+  if (/product|design/i.test(role))
+    return ['Turn customer feedback into a brief','Plan a product launch','Prototype a new workflow']
+  if (/data|research|scientist|analyst/i.test(role))
+    return ['Analyze a dataset','Compare research findings','Write a report with shared sources']
+  return ['Plan my next project','Automate a weekly report','Organize notes and follow-up tasks']
+}
+
+function recommendations(goal:string, providers:string[]):AppId[] {
+  const apps:AppId[] = []
+  if (providers.includes('OpenAI')) apps.push('codex')
+  if (providers.includes('Anthropic')) apps.push('claude')
+  if (/code|build|app\b|test|debug|script|pipeline|prototype|automat|develop|analy[sz]|data/i.test(goal)) {
+    apps.push('vscode')
+    if (providers.length) apps.push('cursor')
+  }
+  apps.push('geany')
+  return apps
+}
 
 export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
-  const [role, setRole] = useState<Role>()
+  const [step, setStep] = useState(0)
+  const [profile, setProfile] = useState<Profile>(empty)
+  const [otherRole, setOtherRole] = useState(false)
+  const [otherVendor, setOtherVendor] = useState(false)
+  const [other, setOther] = useState('')
+  const [none, setNone] = useState(false)
   const [inventory, setInventory] = useState<{apps:App[], demo:boolean}>()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
+  const touched = useRef(false)
   const [request, setRequest] = useState(0)
   const [loading, setLoading] = useState(true)
+  const {company,role,goal,providers} = profile
+  const known = split(providers)
+  const selected = split([providers,otherVendor ? other : ''].join(','))
+  const suggestions = rolesFor(company)
+  const final = step===4
 
   useEffect(() => {
     let active = true
     setLoading(true)
-    // Never offer an installer until both the platform and local inventory are known.
-    Promise.all([run('desktop.platform'), run('desktop.apps')]).then(([platform, apps]) => {
+    async function load(){
+      const platform = await run('desktop.platform')
       if (!active) return
-      if (!platform || !Array.isArray(apps)) throw Error('Application list unavailable.')
-      setInventory({demo:platform.demo===true, apps})
-    }).catch(err => {
-      if (!active) return
-      setInventory(undefined)
-      setError(message(err))
-    }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+      if (!request && !touched.current && platform.profile) {
+        const saved = {...empty}
+        for (const key of fields) if (typeof platform.profile[key]==='string') saved[key]=platform.profile[key]
+        const choices = split(saved.providers)
+        const custom = choices.filter(v=>!vendors.includes(v)).join(', ')
+        saved.providers = choices.filter(v=>vendors.includes(v)).join(',')
+        setProfile(saved)
+        setOtherRole(!!saved.role && !rolesFor(saved.company).includes(saved.role))
+        setOtherVendor(!!custom)
+        setOther(custom)
+      }
+      const apps = await run('desktop.apps')
+      if (!Array.isArray(apps)) throw Error('Application list unavailable.')
+      if (active) setInventory({demo:platform.demo===true, apps})
+    }
+    load().catch(err=>{
+      if (active) { setInventory(undefined); setError(message(err)) }
+    }).finally(()=>{ if (active) setLoading(false) })
+    return ()=>{ active=false }
   }, [run, request])
 
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
     heading.current?.focus({preventScroll:true})
-  }, [role])
+  }, [step])
 
-  function refresh(){
-    setNotice('')
+  function edit(field:keyof Profile, value:string) {
+    touched.current = true
+    setProfile(previous => ({...previous,[field]:value}))
+  }
+  function go(target:number) {
+    touched.current = true
     setError('')
-    setRequest(n => n+1)
+    setNotice('')
+    setStep(target)
+  }
+  function skip(){
+    const field = fields[step]
+    if (!field) return
+    edit(field,'')
+    if (field==='role') setOtherRole(false)
+    if (field==='providers') { setOtherVendor(false); setOther(''); setNone(false) }
+    go(step+1)
   }
 
-  async function explore(terminal:boolean) {
+  async function finish() {
+    if (pending) return
+    setPending('save')
     setError('')
-    setPending('explore')
     try {
-      if (terminal) await run('ui.view',{view:'terminal'})
-      else await run('ui.open',{id:'guide'})
+      const response = await run('desktop.personalize',{
+        company:company.trim(),role:role.trim(),goal:goal.trim(),providers:selected.join(',')
+      })
       onClose()
-      if (terminal) document.getElementById('shell')?.focus()
-    } catch (err) {
-      setError(message(err))
-    } finally { setPending('') }
+      if (response?.documentId) await run('ui.open',{id:response.documentId})
+    } catch (err) { setError(message(err)) }
+    finally { setPending('') }
   }
 
   async function start(id:AppId, installed:boolean) {
@@ -83,9 +157,8 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
       setNotice(installed
         ? 'Started '+catalog[id].name+'.'
         : 'Follow the '+catalog[id].name+' installer in Terminal. Refresh this list when it finishes.')
-    } catch (err) {
-      setError(message(err))
-    } finally { setPending('') }
+    } catch (err) { setError(message(err)) }
+    finally { setPending('') }
   }
 
   function appRow(id:AppId) {
@@ -102,50 +175,98 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
     </div>
   }
 
-  return <section className="welcome" aria-labelledby="welcome-title">
+  const customRole = otherRole || (!!role && !suggestions.includes(role))
+  const summary = [company,role,selected.join(', ')].filter(Boolean).join('  ·  ')
+
+  return <form className="welcome" aria-labelledby="welcome-title" onSubmit={event=>{
+    event.preventDefault()
+    if (final) void finish()
+    else go(step+1)
+  }}>
     <div className="welcome-scroll" ref={scroll}>
-      {!role && <div className="welcome-sky" aria-hidden="true"><Icon name="orbit" size={52}/></div>}
+      {step===0 && <div className="welcome-sky"><Icon name="orbit" size={40}/>OrbitOS</div>}
       <div className="welcome-content">
-        <h2 id="welcome-title" ref={heading} tabIndex={-1}>{role?.heading ?? 'Welcome to OrbitOS'}</h2>
-        {!role ? <>
-          <p>Choose your role for app suggestions. You decide what to install.</p>
-          <div className="welcome-roles" role="group" aria-label="Choose a role">
-            {roles.map(choice => <button key={choice.name} type="button" disabled={!!pending}
-              onClick={() => { if (inventory) setError(''); setRole(choice) }}>
-              <Icon name={choice.icon} size={20}/>
-              <span><strong>{choice.name}</strong><small>{choice.suggestion.map(id=>catalog[id].name).join(' · ')}</small></span>
-              <Icon name="right" size={16}/>
+        <h2 id="welcome-title" ref={heading} tabIndex={-1}>{titles[step]}</h2>
+        {step===0 && <>
+          <p>OrbitOS uses your answers to suggest a role, a first task and optional tools. Your answers stay in this workspace.</p>
+          <label className="welcome-field">Company name
+            <input autoComplete="off" value={company} maxLength={100} placeholder="Optional"
+              onChange={e=>edit('company',e.target.value)}/>
+          </label>
+          <button type="button" className="welcome-solo" onClick={()=>{edit('company','Just me'); go(1)}}>Just me</button>
+          {inventory?.demo && <p className="welcome-hint">This public demo is offline. Use sample details and keep private information out of it.</p>}
+        </>}
+        {step===1 && <>
+          <p>{company.trim() && company!=='Just me' ? 'A few ideas for '+company.trim()+'. ' : ''}Choose a role or enter your own.</p>
+          <div className="welcome-grid" role="group" aria-label="Roles">
+            {suggestions.map(choice=><button type="button" key={choice}
+              aria-pressed={!customRole && role===choice}
+              onClick={()=>{setOtherRole(false);edit('role',choice)}}>{choice}</button>)}
+            <button type="button" aria-pressed={customRole}
+              onClick={()=>{setOtherRole(true); if (!customRole) edit('role','')}}>Other</button>
+          </div>
+          {customRole && <input autoFocus className="welcome-text" aria-label="Other role" maxLength={100}
+            placeholder="Your role" value={role} onChange={e=>edit('role',e.target.value)}/>}
+        </>}
+        {step===2 && <>
+          <p>Describe a first task or choose an example to edit.</p>
+          <textarea className="welcome-text" aria-label="First task" rows={3} maxLength={400}
+            placeholder="What would you like to accomplish?" value={goal} onChange={e=>edit('goal',e.target.value)}/>
+          <div className="welcome-examples" role="group" aria-label="Example goals">
+            {examplesFor(role).map(example=><button key={example} type="button"
+              aria-pressed={goal===example} onClick={()=>edit('goal',example)}>
+              <Icon name={goal===example?'check':'plus'} size={16}/>{example}
             </button>)}
           </div>
-          <div className="welcome-shortcuts">
-            <button type="button" disabled={!!pending} onClick={() => explore(false)}><Icon name="document" size={17}/>Open sample guide</button>
-            <button type="button" disabled={!!pending} onClick={() => explore(true)}><Icon name="terminal" size={17}/>Try Terminal</button>
+        </>}
+        {step===3 && <>
+          <p>Select all that apply. You can explore OrbitOS without an account or API key.</p>
+          <div className="welcome-grid" role="group" aria-label="AI providers">
+            {vendors.map(v=><button key={v} type="button" aria-pressed={known.includes(v)} onClick={()=>{
+              setNone(false)
+              edit('providers',(known.includes(v)?known.filter(p=>p!==v):[...known,v]).join(','))
+            }}><Icon name={known.includes(v)?'check':'plus'} size={16}/>{v}</button>)}
+            <button type="button" aria-pressed={otherVendor} onClick={()=>{
+              setNone(false)
+              setOtherVendor(!otherVendor)
+            }}><Icon name={otherVendor?'check':'plus'} size={16}/>Other</button>
+            <button type="button" aria-pressed={none} onClick={()=>{
+              setNone(true);setOtherVendor(false);edit('providers','')
+            }}>None</button>
           </div>
-          {inventory?.demo && <p className="welcome-hint">This public demo runs offline. Keep passwords and API keys out of the demo.</p>}
-        </> : <>
-          {inventory && <p className="welcome-hint">{inventory.demo
-            ? 'This public demo has no guest internet access. For downloads or online agents, use the local browser launcher or a native VM. You can use Geany offline.'
-            : 'Downloads need internet access. After installation, open Codex CLI or Claude Code to sign in at its terminal prompt.'}</p>}
+          {otherVendor && <input autoFocus className="welcome-text" aria-label="Other AI provider"
+            placeholder="Provider name only" autoComplete="off" maxLength={80}
+            value={other} onChange={e=>setOther(e.target.value)}/>}
+        </>}
+        {final && <>
+          {summary && <p className="welcome-profile">{summary}</p>}
+          {goal.trim() && <p className="welcome-goal"><Icon name="task" size={18}/>{goal.trim()}</p>}
+          <p className="welcome-hint">Finish saves your choices locally. Apps are optional and install only when you choose them.</p>
           <div className="welcome-summary">
-            <h3>Recommended</h3>
-            <button type="button" disabled={!!pending || loading} onClick={refresh}>{loading ? 'Checking apps…' : 'Refresh list'}</button>
+            <h3>Suggested tools</h3>
+            <button type="button" disabled={!!pending || loading} onClick={()=>{
+              setNotice(''); setError(''); setRequest(n=>n+1)
+            }}>{loading ? 'Checking apps…' : 'Refresh list'}</button>
           </div>
-          {inventory && <>
-            {role.suggestion.map(appRow)}
-            <h3 className="welcome-more">Other tools</h3>
-            {ids.filter(id=>!role.suggestion.includes(id)).map(appRow)}
-          </>}
+          {inventory ? <>
+            {recommendations(goal,selected).map(appRow)}
+            <p className="welcome-hint">{inventory.demo
+              ? 'This public demo has no guest internet access. For downloads and online agents, use the local browser launcher or a native VM.'
+              : 'Downloads need internet access. Sign in to Codex CLI or Claude Code in the terminal after installation.'}</p>
+            {selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
+          </> : !loading && <p>Refresh to check available apps. You can finish without installing anything.</p>}
         </>}
         {notice && <p className="welcome-feedback" role="status">{notice}</p>}
         {error && <p className="welcome-feedback bad" role="alert">{error}</p>}
       </div>
     </div>
     <footer>
-      {role && <button type="button" disabled={!!pending} onClick={() => { setRole(undefined); setNotice(''); if (inventory) setError('') }}>
+      {step>0 && <button type="button" disabled={!!pending} onClick={()=>go(step-1)}>
         <Icon name="left" size={15}/>Back</button>}
-      <button type="button" className={role ? 'primary' : 'welcome-skip'} onClick={onClose}>
-        {role ? 'Finish' : 'Skip setup'}
-      </button>
+      <span className="welcome-progress" aria-label={'Step '+(step+1)+' of 5'}>{step+1} of 5</span>
+      <button type="button" disabled={!!pending} className="welcome-skip" onClick={onClose}>Skip all</button>
+      {!final && <button type="button" disabled={!!pending} onClick={skip}>Skip</button>}
+      <button type="submit" disabled={!!pending} className="primary">{final ? pending==='save'?'Saving…':'Finish' : 'Continue'}</button>
     </footer>
-  </section>
+  </form>
 }

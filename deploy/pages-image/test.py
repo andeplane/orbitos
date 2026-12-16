@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline QEMU smoke test. The disk is read through a disposable overlay.
 
-Inspect console.png, welcome.png, shell.png and geany.png for successful sign-in,
+Inspect welcome.png, shell.png and geany.png for successful sign-in,
 the paired UI, the non-sudo user, local file capture and native app launch.
 """
 import json
@@ -13,7 +13,7 @@ import tempfile
 import time
 
 
-def check_image(image, captures):
+def check_image(image, captures, isolated_dhcp=False):
     captures.mkdir(exist_ok=False)
     start = time.monotonic()
     with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
@@ -24,6 +24,9 @@ def check_image(image, captures):
                '-qmp', f'unix:{monitor},server=on,wait=off',
                '-serial', f'file:{captures}/serial.log',
                '-drive', f'if=virtio,format=qcow2,snapshot=on,file={image}']
+        if isolated_dhcp:
+            # QEMU-only private DHCP adapter. No relay and no external egress.
+            cmd[cmd.index('-nic')+1] = 'user,model=virtio-net-pci,restrict=on'
         proc = subprocess.Popen(cmd)
         try:
             while not monitor.exists() and proc.poll() is None and time.monotonic()-start < 30:
@@ -60,9 +63,27 @@ def check_image(image, captures):
                         time.sleep(3)
 
                     qmp('qmp_capabilities')
-                    for sec, name in [(50, 'console'), (95, 'session'), (115, 'desktop'), (140, 'welcome')]:
-                        time.sleep(max(0, start + sec - time.monotonic()))
-                        capture(name)
+                    # Wait for the white dialog area to render in Firefox. Never save
+                    # loading frames that can still show a single-use pairing URL.
+                    path = Path(tmp) / 'waiting.ppm'
+                    time.sleep(50)
+                    while time.monotonic()-start < 450:
+                        qmp('screendump', filename=str(path))
+                        with path.open('rb') as f:
+                            assert f.readline().strip() == b'P6'
+                            width, height = map(int, f.readline().split())
+                            assert f.readline().strip() == b'255'
+                            pixels = f.read()
+                        white = sum(1 for y in range(height//3, 2*height//3, 6)
+                                    for x in range(width//3, 2*width//3, 6)
+                                    if min(pixels[3*(y*width+x):3*(y*width+x)+3])>238)
+                        if width >= 1024 and width*height/2400 < white < width*height/325:
+                            break
+                        time.sleep(10)
+                    else:
+                        raise RuntimeError("Timed out waiting for the desktop")
+                    time.sleep(15)
+                    capture('welcome')
                     key('esc')
                     time.sleep(4)
                     capture('workspace')
@@ -70,6 +91,9 @@ def check_image(image, captures):
                     time.sleep(7)
                     type_line('id')
                     type_line('ip -br a')
+                    if isolated_dhcp:
+                        type_line('resolvectl dns')
+                        capture('dhcp')
                     type_line('orbit desktop.platform')
                     type_line('orbit-shortcuts')
                     type_line('orbit-screenshot test')
@@ -88,4 +112,4 @@ def check_image(image, captures):
 
 
 if __name__ == '__main__':
-    check_image(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve())
+    check_image(Path(sys.argv[1]).resolve(strict=True), Path(sys.argv[2]).resolve(), '--isolated-dhcp' in sys.argv[3:])

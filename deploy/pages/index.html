@@ -22,13 +22,20 @@
       <div class="cover"><span>Debian 13 &nbsp; / &nbsp; x86-64</span><h1>OrbitOS</h1></div>
       <div class="body">
         <h2 id="headline">Your Linux desktop</h2>
-        <p id="intro">Run Debian in this tab. Explore shared documents, run tasks and open a terminal. The demo includes Firefox and Geany. Guest networking is off.</p>
+        <p id="intro">Run Debian in this tab. Explore shared documents, run tasks and open a terminal. The demo includes Firefox and Geany. Guest internet is off by default.</p>
         <div id="primary">
           <button id="start" disabled>Start machine</button>
           <span id="size"></span>
         </div>
         <progress id="progress" hidden></progress>
         <p id="status" role="status">Checking browser support…</p>
+        <details>
+          <summary>Guest internet</summary>
+          <p>The tab can download Linux. Programs inside Linux need a network relay to reach the web. Leave this blank to keep the machine offline.</p>
+          <label for="relay">Your trusted Tidemark relay</label>
+          <input id="relay" type="url" autocomplete="off" placeholder="wss://relay.example.org/" spellcheck="false">
+          <p>Optional, for this boot only. The relay can see traffic destinations. Keep accounts and private work out of this shared site. For AI sign-in and app installation, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">local launcher</a>.</p>
+        </details>
         <details id="storage"><summary>Disk and backups</summary>
           <p>Your disk stays in this browser profile. Clearing site data can erase it. Other projects on this same GitHub Pages origin can access site storage. Keep secrets out of this demo.</p>
           <p id="usage"></p>
@@ -45,7 +52,7 @@
           <input id="base" type="file" accept=".qcow2,.gz" hidden>
         </details>
         <details><summary>How to use OrbitOS</summary>
-          <p>Use desktop Chrome. Select the screen to type. The demo signs in locally as <strong>orbit</strong> with no network access. The keyboard starts with the US layout.</p>
+          <p>Use desktop Chrome. Select the screen to type. The demo signs in locally as <strong>orbit</strong> with no network access by default. The keyboard starts with the US layout.</p>
           <p>Open Xfce Terminal and try <code>orbit system.describe</code>. In the workspace, press F3 to search for commands. To change the visible chart, run</p>
           <code>orbit ui.table '{"id":"sky","mode":"table"}'</code>
           <p>Shut down from inside Debian before closing the tab. For internet access, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">local launcher</a>.</p>
@@ -56,7 +63,7 @@
     <section id="machine" hidden>
       <nav>
         <button id="display" aria-pressed="true">Desktop</button><button id="console" aria-pressed="false">Serial</button>
-        <span></span><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
+        <span id="network" aria-live="polite">Guest offline</span><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
       </nav>
       <div id="assistant-root" hidden></div>
       <div id="viewport">

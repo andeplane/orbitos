@@ -113,6 +113,49 @@ const {register,run}=system
 const appSchema={app:{type:'string',enum:Object.keys(apps)}}
 const demo=existsSync('/etc/orbitos-demo')
 const welcomed=join(state,'welcome-v1')
+const profileFile=join(state,'profile.json')
+function currentProfile(){
+  if(!existsSync(profileFile))return null
+  try{return JSON.parse(readFileSync(profileFile,'utf8'))}catch{return null}
+}
+const limits={company:100,role:100,goal:400,providers:160}
+const profileSchema=Object.fromEntries(Object.keys(limits).map(k=>[k,{type:'string'}]))
+let saving=false
+register('desktop.personalize','Set local preferences and open a linked workspace for the first task.',
+  profileSchema,[],async args=>{
+    if(saving)throw Error('Setup is being saved. Try again in a moment.')
+    const profile={}
+    for(const [key,limit] of Object.entries(limits)){
+      const text=(args[key]||'').trim()
+      if(text.length>limit)throw Error('Please shorten '+key)
+      profile[key]=text
+    }
+    if(!Object.values(profile).some(Boolean))return {}
+    saving=true
+    try{
+      const previous=currentProfile()
+      const {company,role,goal,providers}=profile
+      if(previous && ['company','role','goal'].every(k=>profile[k]===previous[k])
+          && load().objects.some(o=>o.id===previous.documentId)){
+        profile.documentId=previous.documentId
+      }else{
+        const name=company&&company!=='Just me'?company:role||'My'
+        const note=await run('object.create',{type:'note',title:name+' working notes',
+          body:goal?'Collect sources, decisions and open questions for “'+goal+'”.':'Collect sources, decisions and open questions here.'})
+        const refs=[note.id]
+        if(goal){
+          const task=await run('object.create',{type:'task',title:goal,body:'Use the linked notes to plan your next step.',
+            refs:[note.id],steps:[]})
+          refs.push(task.id)
+        }
+        const doc=await run('object.create',{type:'document',title:name+' workspace',refs,
+          body:[role,goal].filter(Boolean).join('\n\n')||'Keep your project notes and tasks together here.'})
+        profile.documentId=doc.id
+      }
+      atomic(profileFile,JSON.stringify(profile))
+      return {documentId:profile.documentId}
+    }finally{saving=false}
+  })
 const installers=['codex','claude','vscode','cursor']
 register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
   atomic(welcomed,'done\n')
@@ -121,6 +164,10 @@ register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
 register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
   {provider:{type:'string',enum:['codex','claude']}},[],({provider})=>{
     if(demo) throw Error('This offline demo has no model connection. Use the local launcher or a VM for coding assistants.')
+    if(!provider){
+      const choices=(currentProfile()?.providers||'').split(',').filter(v=>['OpenAI','Anthropic'].includes(v))
+      if(choices.length===1)provider=choices[0]==='OpenAI'?'codex':'claude'
+    }
     return launch('orbit-assist',provider?['--window',provider]:['--window'])
   })
 register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screenshots. The PNG remains local.',{},[],async()=>{
@@ -141,7 +188,7 @@ register('desktop.install','Open the requested installer in an interactive termi
     return launch('xfce4-terminal',['--hold','--execute','orbit-install',app])
   })
 register('desktop.platform','Identify the running system and workspace paths.',{},[],()=>({
-  arch:arch(),kernel:release(),project,files,backend:'native',demo,firstRun:!existsSync(welcomed)
+  arch:arch(),kernel:release(),project,files,backend:'native',demo,profile:currentProfile(),firstRun:!existsSync(welcomed)
 }),false)
 const view=createViewChannel()
 let origin,grant,session

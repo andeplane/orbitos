@@ -1,0 +1,46 @@
+name: Reproduce Debian source archives
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency: orbit-source-check
+
+jobs:
+  mirror:
+    if: github.ref == 'refs/heads/main' && github.repository == 'andeplane/orbitos'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Load pinned source file list from the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view v0.1.0 --json isDraft --jq .isDraft)" = true
+          gh release download v0.1.0 -p OrbitOS-Debian-metadata.tar.xz -p SOURCE-SHA256SUMS
+          echo '8e56567c00f45d4032ccabb79d10c01a4af91c4d3b42dc6733ed02b7f2d8ab76  SOURCE-SHA256SUMS' | sha256sum -c -
+          grep '  OrbitOS-Debian-metadata.tar.xz$' SOURCE-SHA256SUMS | sha256sum -c -
+          tar -xJf OrbitOS-Debian-metadata.tar.xz
+      - name: Reconstruct from Debian and compare every byte
+        run: |
+          set -euo pipefail
+          df -h .
+          python3 -u mirror.py --index --threads 12
+          python3 -u pack.py
+          cd release
+          grep '  OrbitOS-Debian-source.tar.part-' ../SOURCE-SHA256SUMS | sha256sum -c -
+      - name: Stage matching parts without overwriting existing uploads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh release view v0.1.0 --json isDraft --jq .isDraft)" = true
+          cd release
+          for part in OrbitOS-Debian-source.tar.part-0?; do
+            mv "$part" "ci-$part"
+          done
+          gh release upload v0.1.0 ci-OrbitOS-Debian-source.tar.part-0?
+

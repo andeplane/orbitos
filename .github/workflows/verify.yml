@@ -36,6 +36,7 @@ jobs:
         run: |
           node --test tests/bridge.test.mjs tests/core.test.mjs tests/runtime.test.mjs
           BROWSER_PATH=$(command -v google-chrome) node tests/native.mjs
+          CHROME=$(command -v google-chrome) node tests/network.mjs
           sh tests/login.sh
       - name: Test the loopback launcher and synthetic sign-in links
         working-directory: deploy/browser64

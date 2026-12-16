@@ -27,10 +27,14 @@ Open **Welcome** again to change the setup. Repeating your answers reopens the s
 Shut down any running OrbitOS tab first. With Node.js 22 or newer, run this in **your computer's terminal**.
 
 ```sh
-npx https://andeplane.github.io/orbitos/connect.tgz
+npx orbitos-connect
 ```
 
 Allow local network access if Chrome asks. Use the same browser profile to reopen your saved Pages disk. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
+
+On a new disk, the green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. Older disks keep their original desktop. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
+
+The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 
 ## Install apps and use personal accounts
 

@@ -37,9 +37,8 @@
               <input id="incoming" type="file" accept=".orbitvm" hidden>
               <button id="remove">Delete disk</button>
             </div>
-            <details><summary>Internet access</summary>
-              <p>Shut down OrbitOS. Run this on your computer to reopen the same disk with web access.</p>
-              <p><code>npx https://andeplane.github.io/orbitos/connect.tgz</code></p>
+            <details class="connector"><summary>Internet access</summary>
+              <p>You can start OrbitOS with web access using your computer’s connection.</p>
             </details>
             <a href="./notices.html" target="_blank" rel="noopener">Credits and sources</a>
           </details>
@@ -53,7 +52,10 @@
       <dialog id="power" aria-labelledby="power-heading">
         <form method="dialog">
           <h2 id="power-heading">OrbitOS</h2>
-          <span id="network" aria-live="polite"></span>
+          <details class="connector" id="network-help">
+            <summary><span id="network" aria-live="polite" aria-atomic="true">Internet off</span> · <span id="network-action">How to fix</span></summary>
+            <p id="network-tip"></p>
+          </details>
           <button id="full" type="button">Full screen</button>
           <button id="app-full" type="button" hidden>Toggle app full screen (F11)</button>
           <button id="shutdown" type="button">Shut down</button>
@@ -65,6 +67,15 @@
     </section>
     <output id="state" class="visually-hidden" aria-live="polite">Starting</output>
     <div id="error" role="alert" hidden></div>
+    <template id="connector-steps">
+      <p>Open Terminal on the computer running Chrome. Run this command there.</p>
+      <div class="connector-command">
+        <code tabindex="0">npx orbitos-connect</code>
+        <button type="button" data-copy-connector aria-label="Copy connector command">Copy</button>
+      </div>
+      <span role="status" class="copy-result"></span>
+      <p>Allow local network access if Chrome asks. Use the same Chrome profile to reopen your saved disk. Keep Terminal open while you use OrbitOS.</p>
+    </template>
   </main>
 </body>
 </html>

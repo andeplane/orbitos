@@ -1,4 +1,4 @@
-// Run after deploy/pages/build.py --launcher-only. Only the SDK and disk are fixtures.
+// Run after deploy/pages/build.py --launcher-only. The SDK, disk and clipboard are fixtures.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {mkdir, readFile} from 'node:fs/promises'
@@ -59,6 +59,11 @@ try {
   // Keep real OPFS writes, checksum validation and isolation service worker.
   await page.addInitScript(() => {
     navigator.storage.estimate = async () => ({quota:8*2**30,usage:0})
+    // Never touch the worker's real clipboard.
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{
+      if (window.clipboardDenied) throw new Error('Denied')
+      window.copied = text
+    }}})
   })
   await page.goto('http://127.0.0.1:'+server.address().port+'/')
   const preview = page.locator('#preview')
@@ -128,6 +133,11 @@ try {
   assert.equal(await page.locator('#app-full').isVisible(),false)
   await page.locator('#shutdown').click()
   await page.locator('#start').waitFor()
+  await page.locator('#storage > summary').click()
+  await page.locator('#storage .connector summary').click()
+  await page.locator('#storage [data-copy-connector]').click()
+  assert.equal(await page.evaluate(()=>window.copied),'npx orbitos-connect')
+  await page.locator('#storage > summary').click()
   await page.evaluate(() => {
     const key = 'orbitos.pages.v1'
     const saved = JSON.parse(localStorage.getItem(key))
@@ -144,6 +154,23 @@ try {
   await page.locator('#reveal').click()
   await page.waitForSelector('body.running #machine:not([inert])')
   await power()
+  const help = menu.locator('#network-help')
+  assert.equal(await menu.locator('#network').textContent(),'Internet off')
+  await help.locator('summary').press('Enter')
+  assert.match(await help.innerText(),/Shut down/)
+  assert.match(await help.innerText(),/Allow local network access/)
+  await page.evaluate(()=>{ window.copied = '' })
+  const copy = help.getByRole('button',{name:'Copy connector command'})
+  await copy.click()
+  assert.equal(await page.evaluate(()=>window.copied),'npx orbitos-connect')
+  assert.equal(await menu.isVisible(),true)
+  if (proof) await page.screenshot({path:join(proof,'power-internet-help.png')})
+  await page.evaluate(()=>{ window.clipboardDenied = true })
+  await copy.click()
+  assert.equal(await page.evaluate(()=>window.getSelection().toString()),'npx orbitos-connect')
+  assert.equal(await menu.isVisible(),true)
+  await help.locator('summary').click()
+  console.log('PASS saved disk connection help, copy and manual selection fallback')
   await page.evaluate(()=>{
     window.forwarded=[]
     const canvas=document.getElementById('screen')

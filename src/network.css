@@ -1,0 +1,70 @@
+#bar #internet-toggle {
+  white-space:nowrap;
+  font-weight:550;
+  color:white;
+}
+#bar:has(#internet-toggle) { background:#171633a6 }
+#internet-toggle[data-state=online] .symbol {
+  border-radius:50%;
+  background:#8af0bf;
+  color:#103c35;
+}
+#internet-toggle .symbol svg { stroke-width:2.6 }
+#internet-toggle[data-state=warning] svg { color:#ffdc91 }
+#internet-toggle .internet-help { text-decoration:underline; text-underline-offset:3px }
+#bar:has(#internet-panel:popover-open) #internet-toggle { background:#ffffff20 }
+#internet-panel {
+  position:fixed;
+  inset:42px clamp(8px,9vw,160px) auto auto;
+  margin:0;
+  padding:15px 19px 17px;
+  width:min(360px,100vw - 16px);
+  max-height:calc(100dvh - 54px);
+  overflow:auto;
+  border:0;
+  border-radius:14px;
+  box-shadow:0 12px 40px #11112f45;
+  color:var(--ink);
+  background:#fcfcff;
+  font-size:14px;
+  line-height:1.5;
+  user-select:text;
+}
+#internet-panel p { font-size:14px; line-height:1.5; margin-top:8px }
+#internet-panel ol { padding-left:20px; margin:12px 0 0 }
+#internet-panel li+li { margin-top:9px }
+#internet-panel li::marker { font-weight:600; color:var(--accent) }
+#internet-panel code {
+  display:block;
+  padding:8px 10px;
+  margin:7px 0;
+  background:#eeedf8;
+  border-radius:6px;
+  user-select:all;
+  font:13px/1.4 var(--mono);
+}
+#bar #internet-panel button { font-size:13px; color:var(--accent); font-weight:600; background:var(--faint) }
+#bar #internet-panel button:not(:disabled):hover { background:#e5e2f8 }
+#bar #internet-panel button[aria-label] { width:30px; color:var(--ink); background:transparent; margin-right:-5px }
+.internet-footer {
+  margin-top:16px;
+  padding-top:12px;
+  border-top:1px solid var(--line);
+  font-size:12px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:1010px) {
+  #bar:has(#internet-toggle) .kernel.ready { display:none }
+  #bar:has(#internet-toggle) button { padding-inline:6px }
+}
+@media(max-width:900px) {
+  #bar:has(#internet-toggle) .menu { display:none }
+}
+@media(max-width:560px) {
+  #internet-panel { right:8px }
+  #bar:has(#internet-toggle) time, #bar:has(#internet-toggle) .kernel { display:none }
+}
+@media(max-width:350px) {
+  #internet-toggle .internet-help { display:none }
+}

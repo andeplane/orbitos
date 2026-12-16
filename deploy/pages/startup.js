@@ -74,6 +74,44 @@ export function desktopHandoff(guest, status, hasMarker) {
   return dispose
 }
 
+// The helper reports its link to this browser. Only Linux can confirm whether
+// its own DNS and web requests work.
+export function connectorStatus(state) {
+  const [label, action, tip] = ({
+    off: ['Internet off', 'How to fix', 'Copy the command, then choose Shut down below.'],
+    connecting: ['Connecting to helper…', 'Help', 'Keep the connector running. If it cannot connect, choose Shut down below and try again.'],
+    connected: ['Connector connected', 'Details', 'If websites won’t load, check this computer’s connection. To reconnect, first shut down OrbitOS.'],
+    lost: ['Connector disconnected', 'How to fix', 'Save your work and choose Shut down below. Then restart the connector.']
+  })[state]
+  $('network').textContent = label
+  $('network-action').textContent = action
+  $('network-tip').textContent = tip
+}
+
+export function setupConnectorHelp() {
+  for (const section of document.querySelectorAll('details.connector')) {
+    section.append($('connector-steps').content.cloneNode(true))
+    const code = section.querySelector('code')
+    const result = section.querySelector('.copy-result')
+    section.addEventListener('toggle', () => { result.textContent = '' })
+    section.querySelector('[data-copy-connector]').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent)
+        result.textContent = 'Command copied.'
+      } catch {
+        if (!section.open) return
+        code.focus()
+        const range = document.createRange()
+        range.selectNodeContents(code)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        result.textContent = 'Command selected. Use Copy on your device.'
+      }
+    }
+  }
+}
+
 export function setupPower(hasMarker) {
   const abort = new AbortController()
   const options = {capture:true,signal:abort.signal}
@@ -104,9 +142,13 @@ export function setupPower(hasMarker) {
     }
   },{...options,passive:false})
   menu.addEventListener('click',event=>{
+    if (event.target.closest('[data-copy-connector]')) return
     if (event.target.closest('button') || event.target===menu) menu.close()
   },options)
-  menu.addEventListener('close',()=>$('screen').focus(),options)
+  menu.addEventListener('close',()=>{
+    $('network-help').open = false
+    $('screen').focus()
+  },options)
   return () => {
     abort.abort()
     menu.close()

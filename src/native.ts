@@ -10,6 +10,7 @@ export async function bindLinux(draw:()=>void){
   const send=async(path:string,auth:string,body:object)=>{
     const resp=await fetch(path,{method:'POST',credentials:'omit',redirect:'error',
       referrerPolicy:'same-origin',headers:{'Content-Type':'application/json','Authorization':'Bearer '+auth},
+      signal:(body as {name?:string}).name==='desktop.network'?AbortSignal.timeout(12000):undefined,
       body:JSON.stringify(body)})
     const reply=await resp.json()
     if(!resp.ok||reply.error)throw Error(reply.error||'Desktop service unavailable')

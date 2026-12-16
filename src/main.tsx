@@ -11,6 +11,7 @@ import {Graph} from './Graph'
 import {Icon} from './Icon'
 import {Palette} from './Palette'
 import {Editor} from './Editor'
+import {Network} from './Network'
 import {Welcome} from './Welcome'
 import {IDE,findInIDE} from './IDE'
 import {isLinuxSession as native,bindLinux} from './native'
@@ -121,6 +122,10 @@ if(!native)register('ide.server','Open your local code-server container on port 
   window.open('http://127.0.0.1:8443/','_blank','noopener,noreferrer');return true
 })
 if(native)register('ui.welcome','Explore roles and recommended applications.',{},[],()=>{popup({kind:'welcome'});return true})
+if(native)register('ui.network','Show the internet status and connection help.',{},[],()=>{
+  document.getElementById('internet-panel')?.showPopover()
+  return true
+})
 register('ui.open','Open an object in the workspace.',{id:str},['id'],({id})=>{
   system.read('object.get',{id})
   return go({view:'collection',id})
@@ -197,7 +202,8 @@ function Topbar(){
     <div className="grow"/>
     {storage==='Memory'&&<button onClick={()=>view('settings')}>Unsaved session</button>}
     {bridge&&<button onClick={()=>view('settings')}>MCP · {bridge}</button>}
-    <button className={'kernel '+linux} onClick={()=>view(linux==='failed'?'settings':'terminal')}><i/>{linux==='ready'?(native?'Debian 64-bit':'Linux preview'):linux==='starting'?'Booting Linux':'Linux stopped'}</button>
+    <button className={'kernel '+linux} onClick={()=>view(linux==='failed'?'settings':'terminal')}>{(!native||linux!=='ready')&&<i/>}{linux==='ready'?(native?'Debian 64-bit':'Linux preview'):linux==='starting'?'Booting Linux':'Linux stopped'}</button>
+    {native&&<Network run={run} demo={platform.demo}/>}
     <button aria-label="Search commands" onClick={()=>palette()}><Icon name="search" size={17}/></button>
     <Clock/>
   </header>
@@ -393,7 +399,7 @@ function NativeApps(){
         })}><Icon name={app==='terminal'?'terminal':'code'}/><strong>{title}</strong>
         <span>{installed?'Open':installable?'Install…':'Missing'}</span><Icon name="right" size={15}/></button>
     )}</div>
-    <p>{platform.demo?'Offline demo. Use the local launcher for package downloads and model access.':'Applications run as your Linux user. Use the provider’s own prompts to sign in.'}</p>
+    <p>{platform.demo?'App installs and AI sign-in are disabled in this demo.':'Applications run as your Linux user. Use the provider’s own prompts to sign in.'}</p>
     <div className="controls"><button onClick={()=>action('ui.welcome')}>Show welcome</button>
       <button onClick={()=>action('desktop.screenshot').then(result=>{if(result)flash('Saved '+result.path)})}>Save screenshot</button>
       {!platform.demo&&<button onClick={()=>action('desktop.assist')}>Open assistant</button>}</div>

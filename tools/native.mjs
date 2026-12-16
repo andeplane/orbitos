@@ -3,6 +3,7 @@
 // an explicitly launched, paired browser tab have session authority.
 import {randomBytes, timingSafeEqual} from 'node:crypto'
 import {createServer as httpServer} from 'node:http'
+import {request as httpsRequest} from 'node:https'
 import {createServer as socketServer, createConnection} from 'node:net'
 import {spawn,execFile} from 'node:child_process'
 import {homedir,arch,release} from 'node:os'
@@ -163,7 +164,7 @@ register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
 })
 register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
   {provider:{type:'string',enum:['codex','claude']}},[],({provider})=>{
-    if(demo) throw Error('This offline demo has no model connection. Use the local launcher or a VM for coding assistants.')
+    if(demo) throw Error('Coding assistants are disabled in this demo. Use the local launcher or a native VM.')
     if(!provider){
       const choices=(currentProfile()?.providers||'').split(',').filter(v=>['OpenAI','Anthropic'].includes(v))
       if(choices.length===1)provider=choices[0]==='OpenAI'?'codex':'claude'
@@ -184,12 +185,36 @@ register('desktop.launch','Launch a native Linux application.',appSchema,['app']
 })
 register('desktop.install','Open the requested installer in an interactive terminal.',
   {app:{type:'string',enum:installers}},['app'],({app})=>{
-    if(demo)throw Error('This offline demo has no package network. Install with the local launcher or a VM.')
+    if(demo)throw Error('App installers are disabled in this demo. Use the local launcher or a native VM.')
     return launch('xfce4-terminal',['--hold','--execute','orbit-install',app])
   })
 register('desktop.platform','Identify the running system and workspace paths.',{},[],()=>({
   arch:arch(),kernel:release(),project,files,backend:'native',demo,profile:currentProfile(),firstRun:!existsSync(welcomed)
 }),false)
+// Probe from Linux itself. One fixed HEAD request, no credentials or redirects.
+// Abort covers name resolution and TLS as well as the HTTP response.
+let checking, lastCheck, retryAt=0
+function networkStatus({refresh=false}){
+  if(checking)return checking
+  if(!refresh&&lastCheck&&performance.now()<retryAt)return lastCheck
+  checking=new Promise(resolve=>{
+    const request=httpsRequest('https://deb.debian.org/debian/dists/trixie/InRelease',{
+      method:'HEAD',family:4,agent:false,rejectUnauthorized:true,signal:AbortSignal.timeout(5000)
+    },response=>{
+      response.resume()
+      resolve(response.statusCode===200)
+    })
+    request.once('error',()=>resolve(false))
+    request.end()
+  }).then(online=>{
+    retryAt=performance.now()+10000
+    lastCheck={online,checkedAt:Date.now()}
+    return lastCheck
+  }).finally(()=>{checking=undefined})
+  return checking
+}
+register('desktop.network','Check whether Linux can reach Debian over HTTPS. Results are cached for ten seconds.',
+  {refresh:{type:'boolean'}},[],networkStatus,false)
 const view=createViewChannel()
 let origin,grant,session
 register('desktop.open','Open the native session in the default web browser.',{},[],()=>{

@@ -1,4 +1,4 @@
-import {desktopHandoff, setupPower, fullscreen} from './startup.js'
+import {desktopHandoff, setupPower, fullscreen, setupConnectorHelp, connectorStatus} from './startup.js'
 import {fitGuestDisplay} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
@@ -230,7 +230,7 @@ async function launch() {
     try { await testRelay({url:net.relay,user:net.user,password:net.password},assets) }
     catch { throw Error('Could not reach orbitos-connect. Restart the command and open its local link.') }
   }
-  $('network').textContent = net ? 'Connecting…' : 'Web access off'
+  connectorStatus(net ? 'connecting' : 'off')
   const record = current || await install()
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
@@ -251,8 +251,8 @@ async function launch() {
     detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest),
       desktopHandoff(guest,status,record.workspace), setupPower(record.workspace),
       guest.on('relay', link => {
-        if (net) $('network').textContent = link?.state === 'connected' ? 'Connected through this computer'
-          : link?.state === 'connecting' ? 'Connecting…' : 'Connection lost'
+        if (net) connectorStatus(link?.state === 'connected' ? 'connected'
+          : link?.state === 'connecting' ? 'connecting' : 'lost')
       }),
       guest.on('state', value => {
         state(value[0].toUpperCase()+value.slice(1))
@@ -297,6 +297,7 @@ $('remove').onclick=()=>locked(async()=>{
 })
 window.addEventListener('beforeunload',e=>{ if(active){e.preventDefault(); e.returnValue=''} })
 window.addEventListener('storage',e=>{if(!active && e.key===key) paint()})
+setupConnectorHelp()
 fullscreen()
 setup().catch(error=>{
   report(error)

@@ -3,7 +3,7 @@
 Give the [OrbitOS desktop](https://andeplane.github.io/orbitos/) web access through the computer running Chrome. Linux still runs in your tab.
 
 1. Shut down any running OrbitOS tab. Use **Ctrl+Alt+M → Shut down**.
-2. In your computer's terminal, with Node.js 22 or newer, run `npx https://andeplane.github.io/orbitos/connect.tgz`.
+2. In your computer's terminal, with Node.js 22 or newer, run `npx orbitos-connect`.
 3. Allow local network access if Chrome asks. If the window does not open in the right profile, paste the printed local URL into the Chrome profile containing your saved disk.
 4. Keep the command running. **Ctrl+C** disconnects it. Repeat the command when you want to reconnect.
 

@@ -12,11 +12,13 @@ from tempfile import TemporaryDirectory
 
 
 HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parents[1]
 BASE_GZIP = "c2f35fa0cf340c22e5998a2224c60c58496ca5d431625c7540c14a49fc44680d"
 BASE_DISK = "8c561719cb790726052e548f662ef4e682ee42cbaffd9fea6602efbb9e6057ab"
 DESKTOP = "/opt/orbit/tools/native.mjs"
 VIEW = "/opt/orbit/tools/view.mjs"
 APP = "/opt/orbit/web/app.mjs"
+STYLE = "/opt/orbit/web/style.css"
 UNIT = "/etc/systemd/system/workspace-ready"
 FIXED_TIME = 1797429600
 CLUSTER = 65536
@@ -89,11 +91,11 @@ def replace_once(body, old, new):
 
 
 def customize():
-    native = debugfs("-R", "cat " + DESKTOP).decode()
     view = debugfs("-R", "cat " + VIEW).decode()
-    required(sha256(native.encode()).hexdigest() ==
+    required(sha256(debugfs("-R", "cat " + DESKTOP)).hexdigest() ==
              "20b72ca2e9ad480a43b69f875f1ebb38a0b5ade3d5c5b45e606a1e6dc6287a80",
              "Unexpected native desktop source")
+    native = (SOURCE / "tools/native.mjs").read_text(encoding="utf-8")
     # Restrict kiosk mode to the initial OrbitOS window. A normal browser
     # launched later must not be redirected into the kiosk profile.
     native = replace_once(native, "let origin,grant,session",
@@ -121,23 +123,27 @@ def customize():
       catch(error){if(error.code!=='EEXIST')console.warn('Could not mark the display ready.')}
       return
     }""")
-    # Only fresh Pages disks get the current onboarding. Leave the signed-in
-    # user's existing writable layer and the pinned release archive untouched.
+    # Fresh disks receive the current desktop bundle and its matching styles.
     required(sha256(debugfs("-R", "cat " + APP)).hexdigest() ==
              "57404823340a4abefd0f5b1797a7996e1fbb9c74f3d9b18ead0ed4c8ca15a3d4",
              "Unexpected guest desktop bundle")
-    app = (HERE.parents[1] / "web/app.mjs").read_bytes()
+    required(sha256(debugfs("-R", "cat " + STYLE)).hexdigest() ==
+             "0765f03c081f605f16f138825be886d7738a42d6c19fde2af10d9683892781de",
+             "Unexpected guest desktop styles")
+    app = (SOURCE / "web/app.mjs").read_bytes()
+    style = (SOURCE / "web/style.css").read_bytes()
+    required(style, "Missing desktop styles")
     required(app and b"This public demo is offline" not in app and
              b"This public demo has no guest internet access" not in app,
              "Rebuild web/app.mjs before preparing the Pages workspace")
-    files = {DESKTOP: native.encode(), VIEW: view.encode(), APP: app,
+    files = {DESKTOP: native.encode(), VIEW: view.encode(), APP: app, STYLE: style,
              UNIT + ".service": (HERE / "workspace-ready.service").read_bytes()}
     commands = [f"set_current_time @{FIXED_TIME}"]
     for n, (destination, content) in enumerate(files.items()):
         path = Path(f"guest-{n}")
         path.write_bytes(content)
         path.chmod(0o644)
-        if destination in (DESKTOP, VIEW, APP):
+        if destination in (DESKTOP, VIEW, APP, STYLE):
             commands.append("rm " + destination)
         commands.append(f"write {path} {destination}")
         for field, value in (("uid", "0"), ("gid", "0"), ("mode", "0100644"),

@@ -12,6 +12,8 @@ orbit linux.run '{"command":"uname -m"}'
 orbit desktop.apps
 ```
 
+Run `orbit desktop.network` to check HTTPS from inside Linux. The command sends a credential-free HEAD request to Debian’s package archive, checks the TLS certificate and accepts only HTTP 200. Its JSON result includes `online` and `checkedAt` in Unix milliseconds. Checks time out after five seconds and share a cached result for ten seconds. Use `orbit desktop.network '{"refresh":true}'` to bypass the cache or `orbit ui.network` to open the desktop panel. A failed check may mean that this particular endpoint is unavailable.
+
 If the service is stopped, start it from the Xfce session with `node /opt/orbit/tools/native.mjs`. This opens the desktop in the browser. To start the service alone, run the following in a separate terminal and leave it running.
 
 ```sh

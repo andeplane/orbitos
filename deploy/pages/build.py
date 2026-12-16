@@ -32,6 +32,16 @@ def package(name, version):
 
 def copy_assets(site):
     sdk = package("@tidemarksh/sdk", "0.1.1")
+    # Offer the CLI directly over HTTPS so a fresh install needs no registry account.
+    connector = ROOT / "deploy/connect"
+    packed = subprocess.check_output(
+        ["npm", "pack", "--ignore-scripts", "--json", "--pack-destination", str(site.resolve())],
+        cwd=connector, text=True)
+    meta, = json.loads(packed)
+    allowed = {"README.md", "package.json", "cli.mjs", "server.mjs", "wisp.mjs"}
+    if meta["name"] != "orbitos-connect" or {entry["path"] for entry in meta["files"]} != allowed:
+        raise ValueError("Unexpected connector package contents")
+    (site / meta["filename"]).rename(site / "connect.tgz")
     for name in ASSETS:
         shutil.copyfile(PAGES / name, site / name)
     for name in ("fjord.svg", "mark.svg", "core.mjs", "runtime.mjs", "seed.mjs", "icons.mjs"):

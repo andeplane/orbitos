@@ -87,7 +87,7 @@ progress::-moz-progress-bar{background:white;border-radius:8px}
 #storage p{margin:10px 0}
 #remove,#stop{color:#a22441}
 .controls{flex-wrap:wrap;gap:6px}
-#relay{display:block;width:100%;padding:10px 12px;border:1px solid #b5afcc;color:var(--ink);font:inherit;background:#fff;border-radius:8px;margin-top:6px}
+#storage code{overflow-wrap:anywhere;user-select:all}
 #error{position:fixed;bottom:16px;left:16px;right:16px;z-index:1001;background:#ffede7;color:#72290d;padding:12px 18px;margin:12px auto;max-width:552px;border-radius:12px;overflow-wrap:anywhere}
 body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #machine{position:fixed;inset:0;background:black}

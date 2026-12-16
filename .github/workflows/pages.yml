@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'deploy/pages/**'
+      - 'deploy/connect/**'
       - 'deploy/pages-image/workspace*'
       - 'web/core.mjs'
       - 'web/seed.mjs'

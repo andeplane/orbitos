@@ -6,7 +6,7 @@ OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. For web access, start it with `npx orbitos-connect` on your computer. Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. For web access, use the [local connector](#start-with-internet). Keep secrets out of the public demo.
 
 Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
 
@@ -27,7 +27,7 @@ Open **Welcome** again to change the setup. Repeating your answers reopens the s
 Shut down any running OrbitOS tab first. With Node.js 22 or newer, run this in **your computer's terminal**.
 
 ```sh
-npx orbitos-connect
+npx https://andeplane.github.io/orbitos/connect.tgz
 ```
 
 Allow local network access if Chrome asks. Use the same browser profile to reopen your saved Pages disk. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).

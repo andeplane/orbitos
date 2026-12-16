@@ -41,7 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "$(gh release view v0.1.0 --json isDraft --jq .isDraft)" = true ]; then
+          live=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.tag_name=="v0.1.0" and (.draft|not))] | length')
+          if [ "$live" -eq 0 ]; then
             python3 deploy/pages/build.py --launcher-only
           else
             python3 deploy/pages/build.py

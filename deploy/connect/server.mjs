@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { WebSocketServer } from 'ws'
+import { shareFolders } from './mounts.mjs'
 import { bridge } from './wisp.mjs'
 
 const site = 'https://andeplane.github.io/orbitos/'
@@ -10,7 +11,9 @@ const secret = () => randomBytes(32).toString('base64url')
 
 // The local URL can be printed and reopened. It never identifies a Wisp session.
 // Issue a single-use pairing code only for direct, top-level browser navigation.
-export async function start() {
+export async function start({mounts=[]}={}) {
+  const share = shareFolders(mounts)
+  const launchPath = share ? '/'+secret() : '/'
   let code, expires, password, host
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 65536, perMessageDeflate: false })
   const server = createServer({ requestTimeout: 10000, headersTimeout: 10000 }, (req, res) => {
@@ -20,12 +23,12 @@ export async function start() {
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
     if (h.host !== host) return end(403)
-    if (req.url === '/' && req.method === 'GET') {
+    if (req.url === launchPath && req.method === 'GET') {
       if (h['sec-fetch-mode'] !== 'navigate' || h['sec-fetch-dest'] !== 'document' ||
           h['sec-fetch-site'] !== 'none' || h.origin) return end(403)
       code = secret()
       expires = Date.now() + 120000
-      res.setHeader('Location', site + '#connect=' + server.address().port + '.' + code)
+      res.setHeader('Location', site + (share?'#mount=':'#connect=') + server.address().port + '.' + code)
       return end(302)
     }
     if (req.url !== '/orbitos/v1/pair' || h.origin !== origin) return end(403)
@@ -48,13 +51,13 @@ export async function start() {
       socket.destroy()
       return
     }
-    sockets.handleUpgrade(req, socket, head, ws => bridge(ws, password))
+    sockets.handleUpgrade(req, socket, head, ws => bridge(ws, password, share))
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   host = '127.0.0.1:' + server.address().port
   return {
-    url: 'http://' + host + '/',
+    url: 'http://' + host + launchPath,
     close() {
       for (const ws of sockets.clients) ws.terminate()
       sockets.close()

@@ -38,7 +38,7 @@ def copy_assets(site):
         ["npm", "pack", "--ignore-scripts", "--json", "--pack-destination", str(site.resolve())],
         cwd=connector, text=True)
     meta, = json.loads(packed)
-    allowed = {"README.md", "package.json", "cli.mjs", "server.mjs", "wisp.mjs"}
+    allowed = {"README.md", "package.json", "cli.mjs", "server.mjs", "wisp.mjs", "mounts.mjs", "hostfs.py"}
     if meta["name"] != "orbitos-connect" or {entry["path"] for entry in meta["files"]} != allowed:
         raise ValueError("Unexpected connector package contents")
     (site / meta["filename"]).rename(site / "connect.tgz")
@@ -88,7 +88,7 @@ def split_disk(archive, site, expected):
     workspace = {"sha256": digest, "bytes": starter.stat().st_size}
     starter.rename(media / f"workspace-{digest}.gz")
     manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
-                "parts": parts, "workspace": workspace}
+                "parts": parts, "workspace": workspace, "hostfs": 1}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 

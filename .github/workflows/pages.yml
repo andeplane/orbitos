@@ -7,6 +7,7 @@ on:
       - 'deploy/pages/**'
       - 'deploy/connect/**'
       - 'deploy/pages-image/workspace*'
+      - 'deploy/pages-image/orbit-hostfs.*'
       - 'tools/native.mjs'
       - 'web/app.mjs'
       - 'web/style.css'

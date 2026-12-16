@@ -1,0 +1,17 @@
+[Unit]
+Description=OrbitOS shared folders
+After=local-fs.target systemd-modules-load.service
+Before=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /opt/orbit/tools/orbit-hostfs.py
+ExecStopPost=-/usr/bin/umount -l /mnt/host
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

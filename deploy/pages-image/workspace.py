@@ -136,9 +136,16 @@ def customize():
     required(app and b"This public demo is offline" not in app and
              b"This public demo has no guest internet access" not in app,
              "Rebuild web/app.mjs before preparing the Pages workspace")
-    files = {DESKTOP: native.encode(), VIEW: view.encode(), APP: app, STYLE: style,
+    fsunit = "/etc/systemd/system/orbit-hostfs.service"
+    files = {fsunit: (HERE / "orbit-hostfs.service").read_bytes(),
+             "/opt/orbit/tools/orbit-hostfs.py": (HERE / "orbit-hostfs.py").read_bytes(),
+             "/etc/modules-load.d/orbit-hostfs.conf": b"fuse\n",
+             DESKTOP: native.encode(), VIEW: view.encode(), APP: app, STYLE: style,
              UNIT + ".service": (HERE / "workspace-ready.service").read_bytes()}
-    commands = [f"set_current_time @{FIXED_TIME}"]
+    commands = [f"set_current_time @{FIXED_TIME}", "mkdir /mnt/host",
+                "set_inode_field /mnt/host mode 040755",
+                "set_inode_field /mnt/host uid 0", "set_inode_field /mnt/host gid 0",
+                "symlink /home/orbit/Shared /mnt/host"]
     for n, (destination, content) in enumerate(files.items()):
         path = Path(f"guest-{n}")
         path.write_bytes(content)
@@ -152,11 +159,15 @@ def customize():
             commands.append(f"set_inode_field {destination} {field} {value}")
     link = "/etc/systemd/system/multi-user.target.wants/workspace-ready.service"
     commands.append(f"symlink {link} ../workspace-ready.service")
+    fslink = "/etc/systemd/system/multi-user.target.wants/orbit-hostfs.service"
+    commands.append(f"symlink {fslink} ../orbit-hostfs.service")
     Path("commands").write_text("\n".join(commands) + "\n")
     debugfs("-w", "-f", "commands")
     for destination, content in files.items():
         required(debugfs("-R", "cat " + destination) == content, f"Readback failed for {destination}")
     required(b"../workspace-ready.service" in debugfs("-R", "stat " + link), "Missing service activation")
+    required(b"../orbit-hostfs.service" in debugfs("-R", "stat " + fslink), "Missing folder service")
+    required(b"/mnt/host" in debugfs("-R", "stat /home/orbit/Shared"), "Missing shared folder shortcut")
     run("e2fsck", "-fn", "root.ext4")
 
 

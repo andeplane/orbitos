@@ -1,10 +1,10 @@
 {
   "name": "orbitos-connect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Give the OrbitOS browser desktop internet access through this computer.",
   "type": "module",
   "bin": { "orbitos-connect": "./cli.mjs" },
-  "files": ["cli.mjs", "server.mjs", "wisp.mjs"],
+  "files": ["cli.mjs", "server.mjs", "wisp.mjs", "mounts.mjs", "hostfs.py"],
   "engines": { "node": ">=22" },
   "dependencies": { "ws": "8.23.3" },
   "scripts": { "test": "node --test *.test.mjs" },

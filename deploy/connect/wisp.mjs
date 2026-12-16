@@ -79,7 +79,7 @@ function dnsQuestion(bytes) {
     bytes.readUInt16BE(pos + 1) === 41 && pos + 11 + bytes.readUInt16BE(pos + 9) === bytes.length
 }
 
-export function bridge(ws, password) {
+export function bridge(ws, password, share) {
   const streams = new Map()
   let session, blocked, stopped = false, dnsStreams = 0
   let second = Date.now(), connects = 0, questions = 0
@@ -134,6 +134,12 @@ export function bridge(ws, password) {
   }
 
   function write(stream, payload) {
+    // This is a private JSON stream. Reject web requests from a browser
+    // inside the guest before even passing their headers to the handler.
+    if (stream.firstFilePacket) {
+      if (payload[0] !== 0x7b) return finish(stream, BLOCKED)
+      stream.firstFilePacket = false
+    }
     if (stream.udp) {
       if (++questions > 100 || stream.pending >= 8) return finish(stream, THROTTLED)
       if (!dnsQuestion(payload)) return finish(stream, BLOCKED)
@@ -173,18 +179,23 @@ export function bridge(ws, password) {
     const kind = bytes[5], port = bytes.readUInt16LE(6), host = bytes.toString('latin1', 8)
     // isIPv4 disallows leading zeroes, alternate bases, short forms and
     // hostnames. No hostname lookup occurs between validation and connect.
-    if (!net.isIPv4(host) || blocked.check(host)) return reject(BLOCKED)
+    // A single in-process virtual endpoint. It never opens an OS socket.
+    const files = share && kind === TCP && host === '192.0.2.1' && port === 49152
     const udp = kind === UDP
-    if (udp ? !session.udp || host !== RESOLVER || port !== 53
-            : kind !== TCP || (port !== 80 && port !== 443)) return reject(BLOCKED)
+    if (!files) {
+      if (!net.isIPv4(host) || blocked.check(host)) return reject(BLOCKED)
+      if (udp ? !session.udp || host !== RESOLVER || port !== 53
+              : kind !== TCP || (port !== 80 && port !== 443)) return reject(BLOCKED)
+    }
 
     // DNS uses a new source port for many queries. Never let idle lookups
     // consume the budget for HTTP sockets, or vice versa.
     if (udp ? dnsStreams >= MAX_DNS : ++connects > 100 || streams.size - dnsStreams >= MAX_TCP)
       return reject(THROTTLED)
-    const socket = udp ? dgram.createSocket('udp4') : net.createConnection({ host, port, family: 4 })
+    const socket = files ? share() : udp ? dgram.createSocket('udp4') : net.createConnection({ host, port, family: 4 })
+    if (!socket) return reject(THROTTLED)
     if (udp) dnsStreams++
-    const s = { id, socket, udp, unanswered: 0, pending: 0, consumed: 0, waiting: udp ? [] : null }
+    const s = { id, socket, udp, firstFilePacket:files, unanswered: 0, pending: 0, consumed: 0, waiting: udp ? [] : null }
     streams.set(id, s)
     timeout(s, 15000)
     socket.on('error', error => finish(s, error.code === 'ECONNREFUSED' ? REFUSED : NETWORK_ERROR))
@@ -209,8 +220,10 @@ export function bridge(ws, password) {
       })
       socket.connect(53, RESOLVER)
     } else {
-      socket.setNoDelay(true)
-      socket.setTimeout(120000, () => finish(s, TIMEOUT))
+      if (!files) {
+        socket.setNoDelay(true)
+        socket.setTimeout(120000, () => finish(s, TIMEOUT))
+      }
       socket.on('data', bytes => {
         if (streams.get(id) !== s) return
         socket.pause()

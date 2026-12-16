@@ -22,6 +22,20 @@ node /opt/orbit/tools/native.mjs --no-open
 
 Run `orbit desktop.open` to reopen the browser from a running service. Graphical applications need the service to have access to the graphical session. Use one service for that account and workspace. If you are running directly from this repository, `deploy/apps/orbit` is the Python 3 client.
 
+## Find shared host folders
+
+Use the Linux CLI to see which folders the host has shared with this session. If the list contains a share named `work`, open it in Thunar with the last command.
+
+```sh
+orbit system.describe '{"name":"mounts.open"}'
+orbit mounts.list
+orbit mounts.open '{"name":"work"}'
+```
+
+Each result includes the share’s `name`, its Linux `path` such as `/mnt/host/work`, and `writable`. This flag reports the directory owner’s write bit. Individual files and host permissions can still limit writes. A missing, unavailable or unresponsive mount returns `[]` after at most three seconds of discovery.
+
+Only direct directories on the FUSE mount at `/mnt/host` qualify. Symbolic links are skipped. Names start with an ASCII letter or digit and contain up to 64 letters, digits, dots, underscores or hyphens. Use a name from the current list. Opening a share asks Thunar to display it in the graphical session and leaves host permissions unchanged.
+
 ## Drive the visible desktop
 
 When Firefox pairs with the service, the CLI can discover and call the commands exposed by that window. Switch the shared sky readings to a table, check which view is displayed, then return to the chart.

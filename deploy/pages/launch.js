@@ -63,8 +63,9 @@ async function setup() {
   sessionStorage.removeItem(key+'.reload')
   // Keep the one-use code through the isolation reload, then remove it
   // before opening the disk. No pairing data is kept in browser storage.
-  if (location.hash.startsWith('#connect=')) {
-    pairing = location.hash.slice(9)
+  if (/^#(connect|mount)=/.test(location.hash)) {
+    sharing = location.hash.startsWith('#mount=')
+    pairing = location.hash.slice(location.hash.indexOf('=')+1)
     history.replaceState(null, '', location.pathname + location.search)
   }
   current = check(local())
@@ -95,7 +96,7 @@ async function locked(fn) {
     active = true
     paint()
     await navigator.locks.request(key, {ifAvailable:true}, async lock => {
-      if (!lock) throw Error('The virtual disk is open in another tab. Shut it down there first.')
+      if (!lock) throw Error('OrbitOS is running in another tab. Save your work there, then press Ctrl+Alt+M and choose Shut down before reopening this link.')
       if (expected !== check(local())?.directory) throw Error('The selected disk changed. Reload before trying again.')
       await fn()
     })
@@ -157,6 +158,7 @@ async function install() {
   const response = await fetch('./disk.json',{cache:'no-store'})
   manifest = response.ok && await response.json()
   if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
+  if (sharing && manifest.hostfs!==1) throw Error('This image has no folder support yet. Reopen the connector link after the site updates.')
   status('Downloading OrbitOS · '+size(manifest.bytes))
 
   const estimate = await navigator.storage.estimate()
@@ -178,7 +180,7 @@ async function install() {
       $('progress').removeAttribute('value')
       await workspace(dir, manifest.workspace)
     }
-    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace}
+    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace,hostfs:manifest.hostfs===1}
     localStorage.setItem(key,JSON.stringify(record))
     return record
   } catch (error) {
@@ -198,7 +200,7 @@ async function workspace(dir, {sha256,bytes}) {
   const file = await dir.getFileHandle('disk.qcow2',{create:true})
   await new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(await file.createWritable())
 }
-let pairing, connection
+let pairing, connection, sharing=false
 async function network() {
   if (pairing === undefined || connection) return connection ?? null
   const match = /^(\d{4,5})\.([a-zA-Z0-9_-]{43})$/.exec(pairing)
@@ -224,6 +226,8 @@ async function network() {
 async function launch() {
   const assets = new URL('./sdk/modules/',location.href).href
   const {createMachine,opfs,testRelay} = await import('./sdk/packages/sdk/src/index.js')
+  if (sharing && current && !current.hostfs)
+    throw Error('Your disk predates shared folders. Open the private link in a new Chrome profile for a separate desktop. Your existing disk is unchanged.')
   if (pairing !== undefined || connection) status('Connecting through this computer…')
   const net = await network()
   if (net) {

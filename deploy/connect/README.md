@@ -9,6 +9,24 @@ Give the [OrbitOS desktop](https://andeplane.github.io/orbitos/) web access thro
 
 Pass `--no-open` to print the local link without opening a browser. Both processes must be on the same computer. A phone or car browser cannot use a helper running on a different computer.
 
+## Share project folders
+
+On macOS or Linux with Python 3.9 or newer, start a new OrbitOS disk in a trusted Chrome profile. Run this from the parent of two separate folders.
+
+```sh
+npx orbitos-connect --mount reference=./docs --mount-rw project=./src
+```
+
+Find **My Computer** in the workspace sidebar or open `~/Shared`. The example makes `/mnt/host/reference` read-only and allows edits to `/mnt/host/project`. To share just the directory you are in, use `--mount .`. Give folders with spaces or duplicate names an alias, such as `--mount "design=My Designs"`. Use up to 16 distinct, non-overlapping directories. Without flags, the connector shares no files.
+
+Treat the local launch URL as private. Apps, pages on the same origin and agents with session access could read these files. Use only trusted sessions and non-sensitive folders. A writable grant lets apps edit or delete real files on your computer. Edits take effect immediately. Save your work before stopping the helper. Disconnecting cannot retract data already copied.
+
+Hidden names, common credential filenames, links, special files and nested filesystems are excluded. Name checks cannot recognize confidential content. Directory listings have a 512 KiB encoded limit. This is a live FUSE share with basic file operations. File locks, permissions, precise timestamp changes, executable bits and desktop apps that rely on hidden temporary files may not work. Keep full Git checkouts in Linux if you need the hidden Git metadata.
+
+Run `orbit mounts.list` for the current grants or `orbit mounts.open '{"name":"project"}'` to open a folder in Thunar. The mount list contains Linux paths only.
+
+Older disks cannot load the new driver. Open the private link in a fresh Chrome profile to keep an existing disk intact. A new profile needs a fresh download.
+
 ## What it shares
 
 The helper listens on a random port on IPv4 loopback. A direct visit redirects to OrbitOS with a single-use pairing code in the fragment. The page exchanges it on loopback within two minutes for an in-memory credential. The helper checks the Pages origin and requires Wisp authentication. Opening the regular Pages URL alone does not start the helper or request local access.

@@ -12,7 +12,7 @@ const origin = 'http://127.0.0.1:8873'
 const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 const snapshot = createCore(seed).state
-const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network']
+const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open']
   .map(name=>({name,description:name,mutates:false,schema:{properties:{},required:[]}}))
 const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME||process.env.BROWSER_PATH})
 try {
@@ -20,6 +20,7 @@ try {
   const errors = []
   page.on('pageerror',error=>errors.push(error.message))
   page.setDefaultTimeout(8000)
+  let opened
   let demo = true, mode = 'offline', retries = 0
   await page.route('**/*',route=>{
     const request = route.request()
@@ -36,6 +37,11 @@ try {
       if (name === 'snapshot.export') return send(snapshot)
       if (name === 'system.status') return send({linux:'ready',storage:'Linux disk',activeTasks:[],revision:snapshot.revision})
       if (name === 'desktop.platform') return send({backend:'native',arch:'x64',demo,firstRun:false})
+      if (name === 'mounts.list') return send([
+        {name:'reference',path:'/mnt/host/reference',writable:false},
+        {name:'project',path:'/mnt/host/project',writable:true}
+      ])
+      if (name === 'mounts.open') {opened=args;return send({started:'thunar'})}
       if (name === 'desktop.network') {
         if (args?.refresh === true) retries++
         if (mode === 'error') return route.fulfill({status:503,json:{error:'Network service unavailable'}})
@@ -70,6 +76,11 @@ try {
   await page.goto(origin+'/#orbit-native=synthetic')
   await toggle.filter({hasText:/offline/i}).waitFor()
   assert.match(await toggle.innerText(),/how to fix/i)
+  const folders=page.getByRole('navigation',{name:'My Computer'})
+  await folders.getByRole('button',{name:/reference.*Read only/}).waitFor()
+  await folders.getByRole('button',{name:/project.*Read\/write/}).click()
+  assert.deepEqual(opened,{name:'project'})
+  if(proof)await page.screenshot({path:join(proof,'folders.png')})
   const sizes = [[1280,720],[800,600],[375,660]]
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height})

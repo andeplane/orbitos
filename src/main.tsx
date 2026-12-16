@@ -220,6 +220,44 @@ function Launcher(){
     })}
   </nav>
 }
+type HostFolder={name:string,path:string,writable:boolean}
+function HostFolders(){
+  const [folders,setFolders]=useState<HostFolder[]>([])
+  useEffect(()=>{
+    let live=true, busy=false
+    const update=async()=>{
+      if(busy||document.hidden)return
+      busy=true
+      try{
+        const result=await run('mounts.list')
+        if(live)setFolders(result)
+      }catch{if(live)setFolders([])}
+      finally{busy=false}
+    }
+    void update()
+    const timer=setInterval(update,20000)
+    document.addEventListener('visibilitychange',update)
+    window.addEventListener('focus',update)
+    return ()=>{
+      live=false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',update)
+      window.removeEventListener('focus',update)
+    }
+  },[])
+  if(!folders.length)return null
+  return <>
+    <div className="rail-heading">My Computer</div>
+    <nav aria-label="My Computer">
+      {folders.map(({name,path,writable})=><button key={name} title={path} onClick={()=>action('mounts.open',{name})}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
+        </svg>
+        <span>{name}</span><small style={{flexShrink:0}}>{writable?'Read/write':'Read only'}</small>
+      </button>)}
+    </nav>
+  </>
+}
 function Sidebar(){
   return <aside id="rail">
     <div className="lights" onPointerDown={drag} onDoubleClick={()=>win('zoom')}>
@@ -231,6 +269,7 @@ function Sidebar(){
         {(['collection','tasks','graph','ide','history'] as Tab[]).map(t=><button key={t} className={!selected()&&route.view===t?'chosen':''} onClick={()=>view(t)}>
           <Icon name={t==='ide'?'code':t}/>{tabs[t]}{t==='tasks'&&<small>{list().filter(i=>i.type==='task'&&i.status!=='done').length}</small>}</button>)}
       </nav>
+      {native&&system.commands.some(c=>c.name==='mounts.list')&&<HostFolders/>}
       <div className="rail-heading">Documents<button title="New document" onClick={()=>newItem()}><Icon name="plus" size={16}/></button></div>
       <nav aria-label="Documents">{list().filter(o=>o.type==='document').map(o=>
         <button key={o.id} data-open={o.id} className={route.id===o.id?'chosen':''} onClick={()=>open(o.id)}><Icon name="document" size={17}/><span>{o.title}</span></button>)}

@@ -191,6 +191,48 @@ register('desktop.install','Open the requested installer in an interactive termi
 register('desktop.platform','Identify the running system and workspace paths.',{},[],()=>({
   arch:arch(),kernel:release(),project,files,backend:'native',demo,profile:currentProfile(),firstRun:!existsSync(welcomed)
 }),false)
+const mountRoot='/mnt/host'
+const mountName=/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
+async function hostMount(signal){
+  const table=await readFile('/proc/self/mountinfo',{encoding:'utf8',signal})
+  const rows=table.split('\n').filter(row=>row.split(' ')[4]===mountRoot)
+  // A plain directory or an ambiguous stack of mounts is not a host share.
+  if(rows.length===1 && /^fuse(?:\.[^ ]+)? /.test(rows[0].split(' - ')[1]))return rows[0]
+}
+async function scanMounts(signal){
+  const before=await hostMount(signal)
+  if(!before)return []
+  // Keep potentially stalled FUSE calls out of the service's filesystem pool.
+  // -P ignores symlinks. NUL separators preserve filenames containing newlines.
+  const {stdout}=await exec('/usr/bin/find',['-P',mountRoot,'-mindepth','1','-maxdepth','1',
+    '-type','d','-printf','%f\\000%m\\000'],{signal,killSignal:'SIGKILL',maxBuffer:512*1024,env:{LC_ALL:'C'}})
+  if(await hostMount(signal)!==before)return []
+  const entries=stdout.split('\0'),shares=[]
+  for(let i=0;i+1<entries.length;i+=2){
+    const name=entries[i],mode=entries[i+1]
+    if(mountName.test(name)&&/^[0-7]{1,4}$/.test(mode))
+      shares.push({name,path:join(mountRoot,name),writable:Boolean(parseInt(mode,8)&0o200)})
+  }
+  return shares.sort((a,b)=>a.name.localeCompare(b.name))
+}
+let scanning
+function listMounts(){
+  if(scanning)return scanning
+  const signal=AbortSignal.timeout(3000)
+  // Stop waiting even if the kernel has not yet reaped a blocked finder.
+  const deadline=new Promise(resolve=>signal.addEventListener('abort',()=>resolve([]),{once:true}))
+  scanning=Promise.race([scanMounts(signal),deadline]).catch(()=>[]).finally(()=>{scanning=undefined})
+  return scanning
+}
+register('mounts.list','List available host shares with name, Linux path and owner write access.',
+  {},[],listMounts,false)
+register('mounts.open','Open a listed host share in Thunar by name.',
+  {name:{type:'string',pattern:mountName.source}},['name'],async({name})=>{
+    if(!mountName.test(name))throw Error('Invalid share name')
+    const share=(await listMounts()).find(item=>item.name===name)
+    if(!share)throw Error('Host share unavailable')
+    return launch('thunar',[share.path])
+  })
 // Probe from Linux itself. One fixed HEAD request, no credentials or redirects.
 // Abort covers name resolution and TLS as well as the HTTP response.
 let checking, lastCheck, retryAt=0

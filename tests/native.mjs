@@ -217,6 +217,43 @@ async function test() {
   const platform = cli('desktop.platform')
   assert.equal(platform.backend,'native')
   assert.equal(platform.files,join(home,'Orbit/objects'))
+  assert.equal(cli('system.describe',{name:'mounts.list'}).mutates,false)
+  const openShare = cli('system.describe',{name:'mounts.open'})
+  assert.equal(openShare.mutates,true)
+  assert.deepEqual(openShare.schema.required,['name'])
+  assert.equal(openShare.schema.properties.name.pattern,'^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$')
+  // Keep an accidental launch away from the graphical session.
+  const opened = join(home,'opened-share')
+  writeFileSync(join(bin,'thunar'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/opened-share"\n', {mode:0o700})
+  const shares = cli('mounts.list')
+  assert.ok(Array.isArray(shares))
+  for (const {name,path,writable} of shares) {
+    assert.match(name,/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/)
+    assert.equal(path,'/mnt/host/'+name)
+    assert.equal(typeof writable,'boolean')
+  }
+  const override = spawnSync(tool,['mounts.list','{"root":"/tmp"}'],options)
+  assert.equal(override.status,1)
+  assert.match(override.stderr,/Invalid argument root/)
+  for (const name of ['', '../other','/tmp','.hidden','link/name','dir\nnext','a'.repeat(65)]) {
+    const invalid = spawnSync(tool,['mounts.open',JSON.stringify({name})],options)
+    assert.equal(invalid.status,1)
+    assert.match(invalid.stderr,/Invalid share name/)
+  }
+  if (!readFileSync('/proc/self/mountinfo','utf8').split('\n').some(row=>
+      row.split(' ')[4]==='/mnt/host' && row.includes(' - fuse'))) {
+    assert.deepEqual(shares,[])
+    const absent = spawnSync(tool,['mounts.open','{"name":"work"}'],options)
+    assert.equal(absent.status,1)
+    assert.match(absent.stderr,/Host share unavailable/)
+  }
+  assert.equal(existsSync(opened),false)
+  if (shares.length) {
+    assert.deepEqual(cli('mounts.open',{name:shares[0].name}),{started:'thunar'})
+    for (let i=0;i<50&&!existsSync(opened);i++) await delay(20)
+    assert.equal(readFileSync(opened,'utf8'),shares[0].path+'\n')
+  }
+  console.log('PASS Host share discovery, fixed root and name validation.', shares.length, 'share(s) available.')
   const probe = cli('system.describe',{name:'desktop.network'})
   assert.equal(probe.mutates,false)
   assert.deepEqual(probe.schema.properties,{refresh:{type:'boolean'}})

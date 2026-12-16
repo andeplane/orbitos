@@ -36,6 +36,18 @@ On a new disk, the green **Connected to internet** check in the desktop bar mean
 
 The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 
+## Share local folders
+
+From your Mac or Linux terminal with Node 22+ and Python 3.9+, select folders individually. Run the example from a directory containing `docs` and `src`.
+
+```sh
+npx orbitos-connect --mount reference=./docs --mount-rw project=./src
+```
+
+Choose **My Computer** in the sidebar or visit `/mnt/host` in Linux. The `reference` folder is read-only. Changes to `project` affect your computer directly, including deletions. Share only non-sensitive folders with trusted apps and agents. A fresh Chrome profile lets you use the new driver without touching an older disk.
+
+Agents can discover the grants with `orbit mounts.list` and open one with `orbit mounts.open '{"name":"project"}'`. See [folder permissions and limitations](deploy/connect/README.md#share-project-folders).
+
 ## Install apps and use personal accounts
 
 For a separate VM with your own user account, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.

@@ -24,7 +24,7 @@ The Pages build runs the following on Linux with Python 3, gzip, qemu-utils, fdi
 bash deploy/pages-image/workspace.sh --overlay OrbitOS.qcow2.gz workspace.qcow2.gz
 ```
 
-The builder verifies both base hashes, reads back all five changed files and the service link, checks ext4 and compares the resulting disk to the expected sectors. It includes the current native service and the matching `web/app.mjs` and `web/style.css` from the desktop build. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
+The builder verifies both base hashes, reads back all eight files, both service links and the shared folder shortcut, checks ext4 and compares the resulting disk to the expected sectors. It includes the current native service and the matching `web/app.mjs` and `web/style.css` from the desktop build. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
 
 For a disposable QEMU check, decompress the release as `image-0` and the layer as `disk.qcow2` in a fresh directory. Run `python3 deploy/pages-image/workspace-test.py /path/to/disk.qcow2 /path/to/new-captures` from the repository with qemu-system-x86 installed.
 

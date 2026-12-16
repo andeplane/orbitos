@@ -1,0 +1,11 @@
+**
+!deploy/
+deploy/*
+!deploy/serve.py
+!tools/
+tools/*
+!tools/headless.mjs
+!web/
+!web/**
+**/.DS_Store
+**/._*

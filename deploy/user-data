@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+
+# cloud-init runs this script once in the appliance. Never touch the host.
+install -d -m 0755 /opt/orbit /mnt/orbit
+mount -o ro,nosuid,nodev,noexec -L CIDATA /mnt/orbit
+trap 'umount /mnt/orbit' EXIT
+tar --no-same-owner -xzf /mnt/orbit/orbit.tgz -C /opt/orbit
+chmod -R a+rX /opt/orbit
+install -m 0644 /opt/orbit/deploy/orbit.service /etc/systemd/system/orbit.service
+systemctl daemon-reload
+systemctl enable --now orbit.service
+
+# agetty expands \4 at each login prompt, even if DHCP changes after a reboot.
+install -d /etc/issue.d
+printf '%s\n' 'OrbitOS   http://\4:8080/' 'Open this URL in the host browser. No VM login is required.' > /etc/issue.d/50-orbit.issue
+systemctl try-restart getty@tty1.service || true
+echo "OrbitOS   http://$(hostname -I | cut -d' ' -f1):8080/" > /dev/console

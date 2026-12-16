@@ -1,0 +1,41 @@
+#!/bin/bash
+# Diagnostic command for the *logged-in* Debian live user.
+set -euo pipefail
+trap 'echo "ORBIT_CHECK_FAILED at line $LINENO"' ERR
+echo ORBIT_CHECK_START
+id -un
+test "$(id -u)" -ne 0
+test "$(uname -m)" = x86_64
+test "$(dpkg --print-architecture)" = amd64
+uname -sr
+test -n "$DISPLAY"
+pgrep -x -u "$(id -u)" xfce4-session >/dev/null
+for attempt in $(seq 1 120); do
+    test -S "$XDG_RUNTIME_DIR/orbitos/control.sock" && break
+    sleep 1
+done
+orbit desktop.platform
+orbit linux.run '{"command":"uname -m"}' | grep x86_64
+orbit desktop.apps | python3 -c '
+import json, sys
+apps = {a["app"] for a in json.load(sys.stdin) if a["installed"]}
+print("Available apps", sorted(apps))
+assert {"terminal","geany","files","browser"} <= apps
+'
+node -p 'process.version'
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)'
+npm --version
+geany --version
+command -v sudo curl xdg-open xfce4-terminal firefox-esr
+for attempt in $(seq 1 120); do
+    pgrep -u "$(id -u)" -x firefox-esr >/dev/null && break
+    sleep 1
+done
+pgrep -u "$(id -u)" -x firefox-esr >/dev/null
+echo ORBIT_CHECK_DESKTOP_OK
+if [[ ${1:-} == --online ]]; then
+    curl --disable -fsSL --connect-timeout 10 --max-time 30 --retry 2 \
+        https://deb.debian.org/debian/ -o /dev/null
+    echo ORBIT_CHECK_HTTPS_OK
+fi
+echo ORBIT_CHECK_DONE

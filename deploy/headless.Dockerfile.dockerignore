@@ -1,0 +1,13 @@
+**
+!web/
+web/*
+!web/core.mjs
+!web/runtime.mjs
+!web/seed.mjs
+!web/linux/
+!web/linux/**
+!tools/
+tools/*
+!tools/headless.mjs
+**/.DS_Store
+**/._*

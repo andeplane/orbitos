@@ -1,0 +1,237 @@
+// Exercise the actual daemon and Python executable in a disposable Linux home.
+// Run after building web/app.mjs. Pass --cli-only to omit the Chromium step.
+import assert from 'node:assert/strict'
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
+import {once} from 'node:events'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import {fileURLToPath} from 'node:url'
+
+assert.ok(process.platform === 'linux' && process.getuid() > 0, 'Use an unprivileged Linux account')
+const root = fileURLToPath(new URL('../', import.meta.url))
+const home = mkdtempSync(join(tmpdir(), 'orbit-native-'))
+const bin = join(home, 'bin')
+const runtime = join(home, 'runtime')
+const launcher = join(home, 'launch')
+const tool = join(root, 'deploy/apps/orbit')
+const options = {cwd:root, timeout:15000, encoding:'utf8', env:{
+  HOME:home, XDG_RUNTIME_DIR:runtime, LANG:'C.UTF-8', PATH:bin + ':' + process.env.PATH,
+}}
+const cli = (name, args = {}, stdin = false) => JSON.parse(execFileSync(tool,
+  [name, stdin ? '-' : JSON.stringify(args)], {...options, input:stdin ? JSON.stringify(args,null,2) : ''}))
+
+let daemon
+async function stop() {
+  if (!daemon || daemon.exitCode !== null || daemon.signalCode !== null) return
+  const exit = once(daemon, 'exit')
+  daemon.kill('SIGTERM')
+  const timeout = setTimeout(() => daemon.kill('SIGKILL'), 3000)
+  await exit
+  clearTimeout(timeout)
+}
+
+async function start(open) {
+  const args = ['tools/native.mjs', ...(open ? [] : ['--no-open'])]
+  // A failed launcher can echo its arguments in Node's child-process diagnostics.
+  daemon = spawn(process.execPath, args, {...options, timeout:0, stdio:'ignore'})
+  const socket = join(options.env.XDG_RUNTIME_DIR || join(home,'.local/state'), 'orbitos/control.sock')
+  for (let i = 0; i < 200; i++) {
+    if (daemon.exitCode !== null) throw Error('Native service exited during startup')
+    if (existsSync(socket) && (!open || existsSync(launcher))) {
+      assert.equal(statSync(socket).mode & 0o077, 0)
+      return
+    }
+    await delay(50)
+  }
+  throw Error('Timed out waiting for native service')
+}
+
+async function browserTest(invitation) {
+  const {chromium} = await import('playwright-core')
+  const browser = await chromium.launch({headless:true, executablePath:process.env.BROWSER_PATH || undefined})
+  try {
+    const page = await browser.newPage({viewport:{width:1360,height:900}})
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(10000)
+    const run = (name,args = {}) => page.evaluate(([name,args]) => window.orbit.run(name,args),[name,args])
+    const ready = () => page.waitForFunction(() => typeof window.orbit?.run === 'function')
+    const visible = text => page.waitForFunction(text => document.querySelector('#view')?.innerText.includes(text), text)
+    const capture = async name => {
+      if (!process.env.ORBIT_CAPTURE_DIR) return
+      await page.evaluate(() => document.fonts.ready.then(() => true))
+      await page.screenshot({path:join(process.env.ORBIT_CAPTURE_DIR,name + '.png'), animations:'disabled'})
+    }
+    // Never pass the URL fragment to the test log, including on a navigation error.
+    try { await page.goto(invitation.href) } catch { throw Error('Native desktop navigation failed') }
+    await ready()
+    assert.ok(!new URL(page.url()).hash, 'The desktop must remove the launch secret')
+    assert.equal((await run('desktop.platform')).backend, 'native')
+    assert.equal((await run('linux.run',{command:'uname -s'})).trim(), 'Linux')
+    const apps = cli('desktop.apps')
+    assert.deepEqual(await run('desktop.apps'), apps)
+    assert.equal(await post(invitation.origin, '/pair', invitation.hash.split('=')[1]), 403)
+    console.log('PASS Chromium paired with native Linux. Reusing the invitation was rejected.')
+    await page.waitForSelector('#panel[open]')
+    assert.equal((await run('ui.state')).dialog,'welcome')
+    await capture('welcome')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(async()=>!(await window.orbit.run('desktop.platform')).firstRun)
+    await visible('Aurora field notes')
+    await capture('desktop')
+    for (let i=0; i<50 && !cli('system.describe').some(c=>c.name==='ui.state'); i++) await delay(100)
+    assert.equal(cli('system.describe',{name:'ui.view'}).name,'ui.view')
+    assert.equal(cli('ui.state').id,'survey')
+    cli('ui.table',{id:'sky',mode:'table'})
+    await visible('Kp index')
+    assert.equal(cli('ui.state').views.sky,'table')
+    cli('ui.table',{id:'sky',mode:'chart'})
+    cli('ui.open',{id:'plan'})
+    await visible('Night shift brief')
+    assert.equal(cli('ui.state').id,'plan')
+    cli('ide.open',{id:'hello'})
+    assert.match(cli('ide.run',{id:'hello'}),/Running on Linux/)
+    assert.equal(cli('ui.state').view,'ide')
+    const invalid=spawnSync(tool,['ui.view','{"view":"unknown"}'],options)
+    assert.equal(invalid.status,1)
+    assert.equal(cli('ui.state').view,'ide')
+    console.log('PASS CLI discovered and drove live UI, switched chart to table, opened a document and ran the editor script.')
+
+    await run('ui.view',{view:'settings'})
+    await visible('Geany')
+    for (const {title,installed,installable} of apps) {
+      const row = page.locator('#view .rows button').filter({hasText:title})
+      assert.equal(await row.isEnabled(), installed || installable)
+      assert.ok((await row.innerText()).includes(installed ? 'Open' : installable ? 'Install' : 'Missing'))
+    }
+    await capture('system')
+    await run('ui.view',{view:'terminal'})
+    for (const command of ['uname -s', 'uname -m']) {
+      const expected = cli('linux.run',{command}).trim()
+      await page.locator('#shell').fill(command)
+      await page.locator('#shell').press('Enter')
+      await page.waitForFunction(result => document.querySelector('#transcript')?.innerText.trimEnd().endsWith(result), expected)
+    }
+    await capture('terminal')
+    console.log('PASS Rendered app availability controls and native terminal match the Linux service.')
+
+    await run('ide.open',{id:'hello'})
+    await page.locator('#ide-run').click()
+    await page.waitForFunction(() => document.querySelector('#ide-output')?.innerText.includes('Observation window'))
+    assert.match(await page.locator('#ide-output').innerText(), /Running on Linux/)
+    await capture('editor')
+    console.log('PASS Rendered editor ran station.sh and read a workspace object through the CLI.')
+
+    await run('ui.open',{id:'survey'})
+    const first = 'CLI field observation · 23:40'
+    cli('object.update', {id:'outlook',body:first}, true)
+    await visible(first)
+    await page.locator('[data-open="outlook"]').first().click()
+    await page.locator('[data-edit="outlook"]').first().click()
+    const second = 'Tromsø · saved through the desktop'
+    await page.locator('#edit-body').fill(second)
+    await page.locator('#save').click()
+    await page.waitForFunction(() => !document.querySelector('dialog[open]'))
+    assert.equal(cli('object.get',{id:'outlook'}).body, second)
+    await run('ui.open',{id:'plan'})
+    await visible(second)
+    console.log('PASS CLI edit reached a rendered linked document. A desktop edit reached the CLI and second document.')
+
+    await run('linux.export',{id:'outlook'})
+    assert.equal((await run('linux.run',{command:'cat "$ORBIT_OBJECTS/outlook.txt"'})).trim(), second)
+    await run('linux.run',{command:'printf "From the Linux shell" > "$ORBIT_OBJECTS/outlook.txt"'})
+    await run('linux.import',{id:'outlook'})
+    await visible('From the Linux shell')
+    assert.equal(cli('object.get',{id:'outlook'}).body,'From the Linux shell')
+    await page.reload()
+    await ready()
+    assert.equal((await run('object.get',{id:'outlook'})).body,'From the Linux shell')
+    assert.equal(errors.length, 0, 'Unexpected page error')
+    console.log('PASS Desktop shell, native file export/import, reload and CLI agree.')
+  } finally { await browser.close() }
+}
+
+async function post(origin, path, token, from = origin) {
+  const response = await fetch(origin + path, {
+    method:'POST', headers:{Origin:from, 'Content-Type':'application/json', Authorization:'Bearer ' + token},
+    body:JSON.stringify({name:'system.status',args:{}}),
+  })
+  await response.text()
+  return response.status
+}
+
+async function test() {
+  mkdirSync(bin, {mode:0o700})
+  mkdirSync(runtime, {mode:0o700})
+  symlinkSync(tool, join(bin,'orbit'))
+  // Intercept only this process's desktop opener. No browser credentials are logged.
+  writeFileSync(join(bin,'xdg-open'), '#!/bin/sh\numask 077\nprintf "%s" "$1" > "$HOME/key"\nmv "$HOME/key" "$HOME/launch"\n', {mode:0o700})
+  await start(true)
+  assert.equal(statSync(launcher).mode & 0o077, 0)
+  const invitation = new URL(readFileSync(launcher, 'utf8'))
+  rmSync(launcher)
+  assert.equal(invitation.hostname,'127.0.0.1')
+  assert.ok(invitation.hash.startsWith('#orbit-native='))
+  assert.equal(await post(invitation.origin, '/command', 'unpaired'),403)
+  assert.equal(await post(invitation.origin, '/pair', 'invalid'),403)
+  assert.equal(await post(invitation.origin, '/view', 'invalid'),403)
+  assert.equal(await post(invitation.origin, '/view-result', 'invalid'),403)
+  assert.equal(await post(invitation.origin, '/pair', invitation.hash.split('=')[1], 'https://example.invalid'),403)
+  console.log('PASS Private socket and launcher. Unpaired, invalid and cross-origin requests rejected.')
+
+  const platform = cli('desktop.platform')
+  assert.equal(platform.backend,'native')
+  assert.equal(platform.files,join(home,'Orbit/objects'))
+  const machine = cli('linux.run',{command:'uname -m'}).trim()
+  assert.match(machine,/^(x86_64|aarch64)$/)
+  assert.equal(cli('system.status').linux,'ready')
+  assert.equal(cli('system.status').storage,'Linux disk')
+  const apps = JSON.parse(execFileSync(tool,['desktop.apps'],options))
+  assert.ok(apps.some(app => app.app === 'geany'))
+  for (const name of ['codex','claude','vscode','cursor']) {
+    assert.ok(apps.some(app => app.app === name && app.installable))
+  }
+  const names = cli('system.describe').map(c => c.name)
+  for (const name of ['desktop.launch','desktop.install','linux.run','object.list','task.run']) assert.ok(names.includes(name))
+  const bad = spawnSync(tool, ['object.list','[]'],options)
+  assert.equal(bad.status,2)
+  assert.equal(bad.stdout,'')
+  const missing = spawnSync(tool,['object.get','{"id":"missing"}'],options)
+  assert.equal(missing.status,1)
+  assert.equal(missing.stdout,'')
+  console.log('PASS Native CLI on Linux',machine,'and launch/installation discovery. No installs requested.')
+
+  if (!process.argv.includes('--cli-only')) await browserTest(invitation)
+  const body = 'Tromsø\n22:45'
+  cli('object.update',{id:'outlook',body},true)
+  cli('linux.export',{id:'outlook'})
+  const file = join(platform.files,'outlook.txt')
+  assert.equal(readFileSync(file,'utf8'),body)
+  writeFileSync(file, 'From Debian')
+  cli('linux.import',{id:'outlook'})
+  assert.equal(cli('object.get',{id:'outlook'}).body,'From Debian')
+  assert.ok(cli('object.list',{type:'task'}).some(item => item.id==='probe'))
+  cli('task.run',{id:'probe'})
+  assert.equal(cli('object.get',{id:'probe'}).status,'done')
+  assert.match(cli('object.get',{id:'machine'}).body,/Linux/)
+  console.log('PASS Unix CLI, stdin, UTF-8, native file exchange and real Linux task.')
+
+  const final = cli('object.get',{id:'outlook'}).body
+  await stop()
+  delete options.env.XDG_RUNTIME_DIR
+  await start(false)
+  assert.equal(cli('object.get',{id:'outlook'}).body,final)
+  console.log('PASS Persistent workspace after restart on the fallback socket.')
+}
+
+try { await test() }
+catch (error) {
+  // Browser failures can embed navigation URLs in exception text.
+  console.error(String(error.stack || error).replace(/#orbit-native=[^\s"']+/g,'#orbit-native=[redacted]'))
+  process.exitCode = 1
+} finally {
+  await stop()
+  rmSync(home,{force:true,recursive:true})
+}

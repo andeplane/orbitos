@@ -1,0 +1,1 @@
+ca-certificates curl qemu-utils gdisk fdisk python3 e2fsprogs pigz zstd xz-utils

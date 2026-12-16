@@ -1,0 +1,16 @@
+**
+!tools/
+!tools/**
+!web/
+!web/**
+!deploy/
+deploy/*
+!deploy/apps/
+!deploy/apps/**
+!deploy/full/
+deploy/full/*
+!deploy/full/orbit.desktop
+!deploy/desktop/
+!deploy/desktop/**
+!package.json
+**/.DS_Store

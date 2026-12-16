@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OrbitOS
+Comment=Open the local OrbitOS workspace
+Exec=/usr/local/bin/orbit-desktop
+Icon=/opt/orbit/web/mark.svg
+Terminal=false
+Categories=Development;Utility;

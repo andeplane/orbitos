@@ -1,0 +1,9 @@
+@import './desktop.css';
+@import './editor.css';
+@import './graph.css';
+@import './palette.css';
+@import './ide.css';
+@import './welcome.css';
+.ide .tile{background:linear-gradient(145deg,#71d6e8,#2184a9)}
+.dev-instruction{margin-top:12px;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--faint);padding:12px;border-radius:8px;font:13px/1.6 var(--mono)}
+@media(max-width:410px){#dock .tile{width:11vw;height:11vw}}

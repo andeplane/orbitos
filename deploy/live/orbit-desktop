@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$HOME"
+orbit-shortcuts --login >/dev/null 2>&1 &
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+# Only the explicit QEMU test harness requests diagnostics on its serial port.
+case "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)" in
+    OrbitTestOffline) orbit-live-check 2>&1 | sudo -n tee /dev/ttyS0 >/dev/null & ;;
+    OrbitTestOnline) orbit-live-check --online 2>&1 | sudo -n tee /dev/ttyS0 >/dev/null & ;;
+esac
+exec /usr/local/bin/node /opt/orbit/tools/native.mjs

@@ -1,0 +1,99 @@
+#!/bin/sh
+# Optional software for the Debian desktop. Run this as the desktop user.
+set -eu
+
+usage() {
+    cat <<'HELP'
+Usage: orbit-install {status|codex|claude|vscode|cursor}
+  status   Show command paths without installing or starting anything
+  codex    Install or update Codex CLI for this user
+  claude   Install or update Claude Code for this user
+  vscode   Install Visual Studio Code for the whole VM via sudo apt-get
+  cursor   Install Cursor for the whole VM via sudo apt-get
+HELP
+}
+
+fail() {
+    printf 'orbit-install: %s\n' "$*" >&2
+    exit 1
+}
+
+require() {
+    command -v "$1" >/dev/null 2>&1 || fail "Missing $1. Check the Debian prerequisites in APPS.md."
+}
+
+[ "$#" -eq 1 ] || { usage >&2; exit 2; }
+case "$1" in
+    -h|--help|help) usage; exit 0 ;;
+    status|codex|claude|vscode|cursor) ;;
+    *) usage >&2; exit 2 ;;
+esac
+[ "$(id -u)" -ne 0 ] || fail 'Run as your normal desktop user, without sudo.'
+prefix=${HOME:?Set HOME to your desktop home directory}/.local
+
+if [ "$1" = status ]; then
+    for app in codex claude code cursor; do
+        path=$(command -v "$app" || :)
+        if [ -z "$path" ] && [ -x "$prefix/bin/$app" ]; then
+            path="$prefix/bin/$app (outside PATH)"
+        fi
+        printf '%-8s %s\n' "$app" "${path:-missing}"
+    done
+    exit 0
+fi
+
+[ ! -e /etc/orbitos-demo ] ||
+    fail 'This demo is offline. Install optional apps in OrbitOS Desktop with internet access.'
+
+require dpkg
+arch=$(dpkg --print-architecture)
+case "$arch" in
+    amd64) platform=x64 ;;
+    arm64) platform=arm64 ;;
+    *) fail "Expected 64-bit Debian amd64 or arm64. Found $arch." ;;
+esac
+
+install_cli() {
+    require node
+    require npm
+    node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' ||
+        fail 'Install Node.js 18 or newer. Debian 13 provides Node.js 20.'
+    npm install --global --prefix "$prefix" --include=optional --engine-strict \
+        --no-audit --no-fund "$2@latest"
+    "$prefix/bin/$1" --version
+    if [ "$(command -v "$1" || :)" != "$prefix/bin/$1" ]; then
+        cat <<'PATH_HINT'
+To use the new command in this terminal, run
+export PATH="$HOME/.local/bin:$PATH"
+PATH_HINT
+    fi
+}
+
+install_editor() {
+    require curl
+    require dpkg-deb
+    require sudo
+    require apt-get
+    tmp=$(mktemp -d /tmp/orbit-install.XXXXXXXXXX)
+    deb="$tmp/$1.deb"
+    trap 'rm -f -- "$deb"; rmdir -- "$tmp"' EXIT
+    trap 'exit 1' HUP INT TERM
+    printf 'Downloading %s for %s from %s\n' "$1" "$arch" "$2"
+    curl --disable --fail --silent --show-error --location --proto '=https' \
+        --proto-redir '=https' --connect-timeout 20 --retry 2 --output "$deb" "$2"
+    [ "$(dpkg-deb --field "$deb" Package)" = "$1" ] || fail 'Unexpected Debian package name.'
+    [ "$(dpkg-deb --field "$deb" Architecture)" = "$arch" ] || fail 'Unexpected Debian architecture.'
+    # Let apt's unprivileged _apt user read the public package.
+    chmod 0711 "$tmp"
+    chmod 0644 "$deb"
+    printf 'Installing %s %s system-wide. Review any APT prompts.\n' "$1" "$(dpkg-deb --field "$deb" Version)"
+    sudo apt-get --no-remove install "$deb"
+    printf 'Launch from the desktop menu or run %s .\n' "$1"
+}
+
+case "$1" in
+    codex) install_cli codex @openai/codex ;;
+    claude) install_cli claude @anthropic-ai/claude-code ;;
+    vscode) install_editor code "https://update.code.visualstudio.com/latest/linux-deb-$platform/stable" ;;
+    cursor) install_editor cursor "https://api2.cursor.sh/updates/download/golden/linux-$platform-deb/cursor/latest" ;;
+esac

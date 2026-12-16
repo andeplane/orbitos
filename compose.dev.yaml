@@ -1,0 +1,19 @@
+name: orbit-dev
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: deploy/dev/Dockerfile
+    ports:
+      - "127.0.0.1:8443:8080"
+    volumes:
+      - home:/home/coder
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  home:

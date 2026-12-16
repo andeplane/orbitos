@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>OrbitOS · Browser desktop</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./xterm.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./assist.css">
+  <script src="./xterm.js" defer></script>
+  <script type="module" src="./launch.js"></script>
+</head>
+<body>
+  <header><img src="./mark.svg" width="26" height="26" alt=""><strong>OrbitOS</strong>
+    <output id="state" aria-live="polite">Preparing browser</output>
+    <a href="https://github.com/andeplane/orbitos" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+  <main>
+    <section id="configure">
+      <div class="cover"><span>Debian 13 &nbsp; / &nbsp; x86-64</span><h1>OrbitOS</h1></div>
+      <div class="body">
+        <h2 id="headline">Your Linux desktop</h2>
+        <p id="intro">Run Debian in this tab. Explore shared documents, run tasks and open a terminal. The demo includes Firefox and Geany. Guest networking is off.</p>
+        <div id="primary">
+          <button id="start" disabled>Start machine</button>
+          <span id="size"></span>
+        </div>
+        <progress id="progress" hidden></progress>
+        <p id="status" role="status">Checking browser support…</p>
+        <details id="storage"><summary>Disk and backups</summary>
+          <p>Your disk stays in this browser profile. Clearing site data can erase it. Other projects on this same GitHub Pages origin can access site storage. Keep secrets out of this demo.</p>
+          <p id="usage"></p>
+          <div class="controls">
+            <button id="save" disabled>Export backup</button>
+            <button id="restore" disabled>Restore backup</button>
+            <input id="incoming" type="file" accept=".orbitvm" hidden>
+            <button id="remove" disabled>Delete disk</button>
+          </div>
+        </details>
+        <details><summary>Bring your own Linux image</summary>
+          <p>Use a standalone AMD64 QCOW2 disk or its gzip archive. This browser makes its own copy. Choose trusted images only. Adding a disk requires an empty workspace.</p>
+          <button id="pick" disabled>Choose disk</button>
+          <input id="base" type="file" accept=".qcow2,.gz" hidden>
+        </details>
+        <details><summary>How to use OrbitOS</summary>
+          <p>Use desktop Chrome. Select the screen to type. The demo signs in locally as <strong>orbit</strong> with no network access. The keyboard starts with the US layout.</p>
+          <p>Open Xfce Terminal and try <code>orbit system.describe</code>. In the workspace, press F3 to search for commands. To change the visible chart, run</p>
+          <code>orbit ui.table '{"id":"sky","mode":"table"}'</code>
+          <p>Shut down from inside Debian before closing the tab. For internet access, use the <a href="https://github.com/andeplane/orbitos#start-with-internet">local launcher</a>.</p>
+        </details>
+        <small><a href="./notices.html" target="_blank" rel="noopener">Software credits and sources</a></small>
+      </div>
+    </section>
+    <section id="machine" hidden>
+      <nav>
+        <button id="display" aria-pressed="true">Desktop</button><button id="console" aria-pressed="false">Serial</button>
+        <span></span><button id="assistant" aria-label="Open terminal assistant" title="Ctrl Shift A">Assistant</button><button id="voice" title="Ctrl Shift Space">Dictate</button><button id="capture">Screenshot</button><button id="full">Full screen</button><button id="shutdown">Shut down</button><button id="stop">Force off</button>
+      </nav>
+      <div id="assistant-root" hidden></div>
+      <div id="viewport">
+        <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
+        <div id="serial" hidden></div>
+      </div>
+      <p id="tip">Click the desktop to type. Leave this tab active while Linux starts.</p>
+    </section>
+    <div id="error" role="alert" hidden></div>
+  </main>
+</body>
+</html>

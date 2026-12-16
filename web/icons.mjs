@@ -1,0 +1,30 @@
+// Stroke symbols share a 24-unit grid. The launcher uses a second, larger set.
+const paths={
+  orbit:'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M4 12C-5 24 18 16 22 8Q24 3 16 6',
+  collection:'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  document:'M6 3h8l5 5v13H5V3zM14 3v6h5M9 13h6m-6 4h4',
+  note:'M5 3h14q2 0 2 2v9l-7 7H5q-2 0-2-2V5q0-2 2-2zM21 14h-7v7M7 8h10M7 12h5',
+  tasks:'M3 6l2 2 4-4m-6 9 2 2 4-4m-6 9 2 2 4-4m4-12h8m-8 7h8m-8 7h8',
+  task:'M21 12a9 9 0 1 1-9-9q2 0 4 1M8 11l4 4L22 4',
+  record:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M8 5l9 5',
+  table:'M3 4h18v16H3zM3 9h18M3 14h18M10 9v11',
+  chart:'M3 3v17h18M6 14l5-6 4 3 6-7',
+  graph:'M12 7a2.5 2.5 0 1 1 .01 0M5 21a3 3 0 1 1 .01 0M19 21a3 3 0 1 1 .01 0M6 15l5-8m2 0 5 8m-10 3h8',
+  history:'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v6l4 2',
+  settings:'M4 6h10m5 0h2M4 12h2m5 0h10M4 18h9m5 0h3M19 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M11 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+  link:'M10 13q3 3 6 0l4-4c4-5-2-10-6-6l-2 2M14 11q-3-3-6 0l-4 4c-4 5 2 10 6 6l2-2',
+  plus:'M12 5v14M5 12h14',close:'M5 5l14 14M19 5 5 19',min:'M4 12h16',max:'M4 4h16v16H4z',
+  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',back:'M20 12H4m6-6-6 6 6 6',
+  edit:'M4 15l12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5',
+  trash:'M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3M10 10v7m4-7v7',
+  play:'M7 4v16l13-8z',pause:'M8 5v14M16 5v14',
+  download:'M4 16v5h16v-5M12 3v13m-5-5 5 5 5-5',
+  upload:'M4 16v5h16v-5M12 16V3m-5 5 5-5 5 5',
+  sidebar:'M3 4h18v16H3zM9 4v16',
+  terminal:'M4 5l7 7-7 7m9 0h7',command:'M16 8H7a3 3 0 1 1 3-3v14a3 3 0 1 1-3-3h11a3 3 0 1 1-3 3V5a3 3 0 1 1 3 3z',
+  check:'M4 12l6 6L20 6',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  undo:'M3 10h12a6 6 0 1 1 0 12M9 4l-6 6 6 6',
+  code:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18'
+}
+export const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name==='more'?3.6:1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.record}"/></svg>`

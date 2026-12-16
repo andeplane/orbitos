@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Start an interactive coding assistant in this user's Orbit workspace."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+NAMES = {"codex": "Codex CLI", "claude": "Claude Code"}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("provider", nargs="?", choices=NAMES, help="Omit to choose in the terminal")
+    parser.add_argument("--window", action="store_true", help="Always open a new Xfce terminal")
+    parser.add_argument("--terminal", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        raise SystemExit("Run Orbit Assist as your normal desktop user.")
+    os.environ["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + os.environ["PATH"]
+    provider = args.provider
+    if args.window or not sys.stdin.isatty():
+        if args.terminal:
+            raise SystemExit("An interactive terminal is required.")
+        argv = ["xfce4-terminal", "--disable-server", "--title=Orbit Assist", "--execute",
+                str(Path(__file__).resolve()), "--terminal"]
+        if provider:
+            argv.append(provider)
+        os.execvp(argv[0], argv)
+
+    if Path("/etc/orbitos-demo").exists():
+        print("This offline demo cannot install or connect to coding assistants.")
+        print("Use OrbitOS Desktop with internet access for Codex or Claude Code.")
+        input("Press Enter to close.")
+        return
+
+    project = Path.home() / "Orbit"
+    project.mkdir(mode=0o700, exist_ok=True)
+    if project.is_symlink() or project.stat().st_uid != os.getuid():
+        raise SystemExit("Use a local Orbit directory owned by your account.")
+    os.chdir(project)
+    print(f"Orbit Assist   ·   {project}\n")
+    if provider is None:
+        for number, (key, name) in enumerate(NAMES.items(), 1):
+            state = "ready" if shutil.which(key) else "install required"
+            print(f"  {number}   {name:<16} {state}")
+        print("\n  Run orbit-shortcuts to see the desktop shortcuts.")
+        choice = input("\nChoose 1 or 2, or press Enter to cancel  ").strip().lower()
+        provider = {"1": "codex", "2": "claude"}.get(choice, choice)
+        if provider not in NAMES:
+            return
+    if not shutil.which(provider):
+        print(f"\n{NAMES[provider]} is missing. Installation uses npm and requires internet access.")
+        if input("Install for this account and start now? [y/N] ").strip().lower() not in ("y", "yes"):
+            return
+        subprocess.run(["orbit-install", provider], check=True)
+    print(f"Starting {NAMES[provider]}. Review its access prompts before continuing.", flush=True)
+    os.execlp(provider, provider)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        print()
+    except (OSError, subprocess.CalledProcessError) as err:
+        print(f"Orbit Assist could not start. {err}", file=sys.stderr)
+        if sys.stdin.isatty():
+            input("Press Enter to close.")
+        sys.exit(1)

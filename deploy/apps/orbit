@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Run one command in the current user's native OrbitOS session."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+
+
+def exchange(request):
+    base = os.environ.get("XDG_RUNTIME_DIR") or Path.home() / ".local" / "state"
+    path = Path(base) / "orbitos" / "control.sock"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        try:
+            client.connect(str(path))
+        except (FileNotFoundError, ConnectionRefusedError) as exc:
+            raise RuntimeError(
+                f"No native OrbitOS service at {path}. Start it under this account "
+                "with node /opt/orbit/tools/native.mjs --no-open."
+            ) from exc
+        client.sendall(request + b"\n")
+        with client.makefile("rb") as stream:
+            line = stream.readline()
+
+    if not line.endswith(b"\n"):
+        raise RuntimeError("Service disconnected. Check the command's effect before retrying.")
+    reply = json.loads(line)
+    if not isinstance(reply, dict) or ("error" in reply) == ("value" in reply):
+        raise RuntimeError("Expected a service response containing either value or error.")
+    if "error" in reply:
+        raise RuntimeError(reply["error"])
+    return reply["value"]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="Use orbit system.describe to discover commands and argument schemas.",
+    )
+    parser.add_argument("name", metavar="COMMAND", help="Command name, e.g. object.list")
+    parser.add_argument("args", nargs="?", default="{}", metavar="JSON|-",
+                        help="Argument object, or - to read one JSON object from stdin")
+    options = parser.parse_args()
+    try:
+        args = json.loads(sys.stdin.buffer.read() if options.args == "-" else options.args)
+        if not isinstance(args, dict):
+            parser.error("Arguments must be a JSON object.")
+        request = json.dumps({"name": options.name, "args": args}, allow_nan=False)
+    except (ValueError, RecursionError) as exc:
+        parser.error(f"Invalid JSON arguments. {exc}")
+
+    value = exchange(request.encode("utf-8"))
+    # Machine-readable stdout is always the returned value, including false or null.
+    indent = 2 if sys.stdout.isatty() else None
+    output = json.dumps(value, ensure_ascii=False, allow_nan=False, indent=indent)
+    sys.stdout.buffer.write(output.encode("utf-8", errors="backslashreplace") + b"\n")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"orbit: {exc}", file=sys.stderr)
+        sys.exit(1)

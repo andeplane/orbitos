@@ -1,0 +1,20 @@
+[Unit]
+Description=Set up OrbitOS Desktop from the local VM console
+After=network-online.target cloud-final.service systemd-user-sessions.service
+Wants=network-online.target
+ConditionPathExists=!/var/lib/orbit-setup/ready
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/orbit/deploy/full/setup
+TimeoutStartSec=infinity
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+Restart=on-failure
+RestartSec=15s
+
+[Install]
+WantedBy=multi-user.target

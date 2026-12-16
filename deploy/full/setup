@@ -1,0 +1,80 @@
+#!/bin/bash
+# Runs on tty1 inside the VM. No passwords are stored in cloud-init or the ISO.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C.UTF-8
+cd /opt/orbit/deploy/full
+log=/var/log/orbit-setup.log
+status() {
+    printf '\nOrbitOS Desktop    %s\n' "$*"
+    printf 'OrbitOS Desktop    %s\n' "$*" > /dev/console
+}
+failed() {
+    status "Setup failed. Check NAT and DHCP. Retrying in 15 seconds."
+    tail -n 8 "$log" > /dev/console || true
+}
+trap failed ERR
+if ! id orbit >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo orbit
+fi
+if [[ $(passwd -S orbit | cut -d' ' -f2) != P ]]; then
+    clear || true
+    printf 'Debian 13  /  Xfce\n\nCreate a password for the local account "orbit".\n'
+    printf 'Type it twice. The password stays hidden. The initial keyboard layout is US.\n'
+    status "Set password for orbit"
+    until passwd orbit; do printf '\nTry the password again.\n'; done
+fi
+
+# Persistent progress goes to the log. Short status messages also reach the
+# serial console so a headless builder can diagnose failed provisioning.
+install_packages() {
+    apt-get -o Acquire::Retries=3 -o DPkg::Lock::Timeout=180 "$@" 2>&1 | tee -a "$log" |
+        while IFS= read -r line; do
+            printf '%s\n' "$line"
+            case "$line" in
+              "Get:"*|"Unpacking "*|"Setting up "*)
+                count=$((${count:-0} + 1))
+                if (( count % 80 == 0 )); then printf '%s\n' "$line" > /dev/console; fi ;;
+            esac
+        done
+}
+status "Downloading Debian package lists"
+dpkg --configure -a 2>&1 | tee -a "$log"
+install_packages update --error-on=any
+status "Installing Xfce, Firefox, Geany, terminal, Node.js and npm"
+install_packages install --no-install-recommends -y \
+    xserver-xorg xauth x11-xserver-utils xfce4 xfce4-terminal dbus-x11 libpam-systemd libgl1-mesa-dri \
+    firefox-esr geany fonts-dejavu-core adwaita-icon-theme xdg-utils xdg-user-dirs \
+    nodejs npm python3 curl ca-certificates git gpg sudo open-vm-tools-desktop qemu-guest-agent
+
+install -d /usr/local/share/applications /etc/lightdm/lightdm.conf.d
+install -m 0644 orbit.desktop /usr/local/share/applications/orbit.desktop
+install -d -o orbit -g orbit /home/orbit/.local /home/orbit/.local/bin /home/orbit/.config /home/orbit/.config/autostart /home/orbit/.config/xfce4
+install -m 0644 -o orbit -g orbit orbit.desktop /home/orbit/.config/autostart/orbit.desktop
+printf 'WebBrowser=firefox\nTerminalEmulator=xfce4-terminal\n' >/home/orbit/.config/xfce4/helpers.rc
+chown orbit:orbit /home/orbit/.config/xfce4/helpers.rc
+cat > /etc/lightdm/lightdm.conf.d/90-orbit.conf <<'CONF'
+[Seat:*]
+user-session=xfce
+greeter-session=lightdm-gtk-greeter
+greeter-hide-users=true
+allow-guest=false
+CONF
+
+status "Starting the graphical login"
+install_packages install --no-install-recommends -y lightdm lightdm-gtk-greeter
+systemctl set-default graphical.target
+systemctl start lightdm.service
+for i in {1..60}; do
+    if pgrep -x Xorg >/dev/null && pgrep -f '^/usr/sbin/lightdm-gtk-greeter|^lightdm-gtk-greeter|^/usr/bin/xfce4-session|^xfce4-session' >/dev/null; then
+        break
+    fi
+    sleep 1
+done
+systemctl is-active --quiet lightdm.service
+pgrep -x Xorg > /dev/null
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 20 ? 1 : 0)'
+status "Graphical login ready for orbit. Debian $(dpkg --print-architecture), Node $(node -v), npm $(npm -v)"
+touch /var/lib/orbit-setup/ready
+systemctl unmask getty@tty1.service
+systemctl disable orbit-setup.service

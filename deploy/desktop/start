@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config/orbit" "$HOME/.local/bin"
+cd "$XDG_RUNTIME_DIR"
+password="$HOME/.config/orbit/vnc-password"
+if [[ ! -s "$password" ]]; then
+    node -e 'console.log(require("crypto").randomBytes(6).toString("base64url"))' > "$password"
+fi
+tigervncpasswd -f < "$password" > vnc.auth
+Xtigervnc :1 -localhost yes -rfbport 5901 -nolisten tcp -geometry 1440x900 -depth 24 \
+  -SecurityTypes VncAuth -rfbauth "$PWD/vnc.auth" &
+vnc=$!
+for i in {1..50}; do xdpyinfo >/dev/null 2>&1 && break; sleep .2; done
+xdpyinfo >/dev/null
+xfce4-session &
+xfce=$!
+websockify --web=/usr/share/novnc 6080 127.0.0.1:5901 &
+proxy=$!
+sleep 2
+cd "$HOME"
+orbit-shortcuts --login >/dev/null 2>&1 &
+node /opt/orbit/tools/native.mjs --no-open &
+daemon=$!
+for i in {1..50}; do orbit desktop.platform >/dev/null 2>&1 && break; sleep .2; done
+orbit desktop.open
+wait -n "$vnc" "$xfce" "$proxy" "$daemon"

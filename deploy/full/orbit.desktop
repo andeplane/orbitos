@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OrbitOS
+GenericName=Agent desktop
+Comment=Open OrbitOS and connect to this Linux account
+Exec=/usr/local/bin/orbit-desktop
+Icon=applications-development
+Terminal=false
+Categories=Development;Utility;

@@ -1,0 +1,123 @@
+#assistant-root {
+  position: fixed;
+  z-index: 15;
+  top: var(--assist-top, 70px);
+  right: max(12px, 2vw, env(safe-area-inset-right));
+  width: min(390px, calc(100vw - 24px));
+  pointer-events: none;
+  font: 14px/1.45 system-ui, sans-serif;
+  color: #262442;
+}
+#assist-panel {
+  pointer-events: auto;
+  border-radius: 18px;
+  border: 1px solid #dbd8f2;
+  max-height: calc(100dvh - var(--assist-top, 70px) - 16px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #faf9ff;
+  padding: 16px 19px;
+  box-shadow: 0 16px 48px #0806224f, 0 4px 10px #08062230;
+  scrollbar-width: thin;
+}
+#assist-panel h2 { font-size: 19px; line-height: 1.2; }
+#assist-panel p { margin: 6px 0 12px; color: #4d4a69; }
+#assist-panel .assist-hint { font-size: 13px; color: #5b5776; margin-top: 10px; }
+#assist-panel button {
+  min-height: 39px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #3f347e;
+  touch-action: manipulation;
+}
+#assist-panel :is(button, input, textarea):focus-visible { outline: 3px solid #8e7eff; outline-offset: 2px; }
+#assist-panel .assist-line,
+#assist-panel .assist-actions,
+#assist-panel .assist-commands { display: flex; align-items: center; gap: 7px; }
+#assist-panel .assist-line { justify-content: space-between; }
+#assist-panel .assist-commands, #assist-panel .assist-actions { flex-wrap: wrap; }
+#assist-panel #assist-close,
+#assist-panel #assist-clear { color: #5b557d; background: none; border-color: transparent; }
+#assist-panel #assist-close { font: 24px/1 system-ui, sans-serif; width: 39px; padding: 0; margin-right: -7px; }
+#assist-panel #assist-close:hover, #assist-panel #assist-clear:hover { background: #e9e6fb; }
+#assist-panel .assist-commands button {
+  font: 550 12.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding-inline: 10px;
+  background: #eeeafa;
+  border-color: #e4dff3;
+}
+#assist-panel label[for="assist-text"] { font-weight: 610; }
+#assist-text {
+  box-sizing: border-box;
+  display: block;
+  padding: 10px 12px;
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  border: 1px solid #c8c4dd;
+  color: #292640;
+  border-radius: 10px;
+  background: white;
+  margin: 3px 0 10px;
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#assist-panel kbd {
+  color: #615b7f;
+  font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#assist-voice {
+  background: #efedf9;
+  padding: 11px 12px;
+  margin: 10px 0;
+  border-radius: 10px;
+  font-size: 13px;
+}
+#assist-voice #assist-consent { margin-top: 0; }
+#assist-transcript:not(:empty) { margin-bottom: 10px; overflow-wrap: anywhere; }
+#assist-panel .assist-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 43px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+#assist-focused { width: 19px; height: 19px; accent-color: #5140c5; margin: 0; flex: none; }
+#assist-panel #assist-type, #assist-panel #assist-allow {
+  background: #5140c5;
+  border-color: #5140c5;
+  color: white;
+}
+#assist-panel #assist-type { width: 100%; min-height: 44px; font-size: 14px; }
+#assist-panel #assist-stop { color: #9e2542; }
+#assist-message:not(:empty) { margin-top: 10px; font-size: 13px; color: #49416b; overflow-wrap: anywhere; }
+#assist-panel .assist-shortcuts {
+  font-size: 12px;
+  margin-top: 14px;
+  border-top: 1px solid #dedbea;
+  padding-top: 11px;
+  color: #615b7f;
+}
+#assist-notice {
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(490px, 94vw);
+  padding: 10px 16px;
+  border-radius: 11px;
+  color: white;
+  background: #272445;
+  border: 1px solid #ffffff38;
+  box-shadow: 0 4px 18px #07042150;
+}
+#assistant[aria-expanded="true"] { background: #dad4ff; color: #241e4b; }
+#voice[aria-pressed="true"] { background: #fff0f2; color: #922641; }
+@media (pointer: coarse), (max-width: 500px) {
+  #assist-panel { padding: 12px 15px; }
+  #assist-panel button, nav :is(#assistant, #voice, #capture) { min-height: 44px; }
+  #assist-text { font-size: 16px; }
+  #assist-panel .assist-commands button { flex: 1 0 auto; }
+}

@@ -1,0 +1,14 @@
+[Unit]
+Description=Install bundled Geany in the live session
+After=local-fs.target
+Before=display-manager.service
+ConditionPathExists=/opt/orbit/debs/geany_2.0-2_amd64.deb
+
+[Service]
+Type=oneshot
+Environment=DEBIAN_FRONTEND=noninteractive
+ExecStart=/usr/bin/dpkg -i /opt/orbit/debs/geany-common_2.0-2_all.deb /opt/orbit/debs/geany_2.0-2_amd64.deb
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

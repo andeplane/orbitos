@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Capture this X11 desktop once, locally, in ~/Orbit/Screenshots."""
+import argparse
+import ctypes as c
+from datetime import datetime
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+
+def capture():
+    if os.getenv("XDG_SESSION_TYPE") == "wayland" or not re.fullmatch(r":\d+(?:\.\d+)?", os.getenv("DISPLAY", "")):
+        raise SystemExit("Open an Xfce terminal on the local X11 desktop.")
+    # Xfce ships GTK 3 and GdkPixbuf. Encode in memory so a library never
+    # reopens the file path or writes a temporary image outside Screenshots.
+    os.environ["GDK_BACKEND"] = "x11"
+    gdk = c.CDLL("libgdk-3.so.0")
+    pixbuf = c.CDLL("libgdk_pixbuf-2.0.so.0")
+    ptr = c.c_void_p
+
+    def call(fn, result, types, *args):
+        fn.argtypes = types
+        fn.restype = result
+        return fn(*args)
+
+    if not call(gdk.gdk_init_check, c.c_int, [ptr, ptr], None, None):
+        raise SystemExit("Cannot open this X11 session.")
+    root = call(gdk.gdk_get_default_root_window, ptr, [])
+    if not root:
+        raise SystemExit("No desktop is available.")
+    width = call(gdk.gdk_window_get_width, c.c_int, [ptr], root)
+    height = call(gdk.gdk_window_get_height, c.c_int, [ptr], root)
+    image = call(gdk.gdk_pixbuf_get_from_window, ptr, [ptr] + [c.c_int] * 4, root, 0, 0, width, height)
+    if not image:
+        raise SystemExit("Cannot capture this desktop.")
+    data, size = ptr(), c.c_size_t()
+    ok = call(pixbuf.gdk_pixbuf_save_to_bufferv, c.c_int, [ptr, ptr, ptr, c.c_char_p, ptr, ptr, ptr],
+              image, c.byref(data), c.byref(size), b"png", None, None, None)
+    if not ok:
+        raise SystemExit("Could not encode the screenshot.")
+    return c.string_at(data, size.value)
+
+
+def save(image, label):
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    directory = os.open(Path.home(), flags)
+    name = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + label + ".png"
+    try:
+        for component in ("Orbit", "Screenshots"):
+            try:
+                os.mkdir(component, mode=0o700, dir_fd=directory)
+            except FileExistsError:
+                pass
+            child = os.open(component, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+            info = os.fstat(directory)
+            if info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise SystemExit(f"Choose a user-owned, non-shared {component} directory.")
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(fd, "wb") as output:
+                output.write(image)
+        except BaseException:
+            os.unlink(name, dir_fd=directory)
+            raise
+    finally:
+        os.close(directory)
+    return Path.home() / "Orbit/Screenshots" / name
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("label", nargs="?", default="Desktop", help="Short filename label")
+    parser.add_argument("--notify", action="store_true", help="Show a local desktop notification")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("Run as the desktop user.")
+    label = re.sub(r"[^\w-]+", "-", args.label).strip("-")[:48]
+    if not label or "/" in args.label or "\\" in args.label:
+        parser.error("Use a label, not a file path.")
+    path = save(capture(), label)
+    print(path)
+    if args.notify and shutil.which("notify-send"):
+        subprocess.run(["notify-send", "Screenshot saved", str(path)], check=False)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except OSError as err:
+        raise SystemExit(f"Could not save a desktop screenshot. {err}")

@@ -1,0 +1,18 @@
+#!/bin/sh
+# NoCloud runs this once, inside a fresh Debian cloud image.
+set -eu
+install -d /opt/orbit /mnt/orbit /var/lib/orbit-setup
+mount -o ro,nosuid,nodev,noexec -L CIDATA /mnt/orbit
+trap 'umount /mnt/orbit' EXIT
+tar --no-same-owner -xzf /mnt/orbit/orbit.tgz -C /opt/orbit
+chmod -R a+rX /opt/orbit
+cd /opt/orbit/deploy/full
+install -m 0755 ../apps/orbit ../apps/orbit-install ../apps/orbit-assist ../apps/orbit-screenshot ../apps/orbit-shortcuts /usr/local/bin/
+install -D -m 0644 ../apps/orbit-assist.desktop /usr/local/share/applications/orbit-assist.desktop
+install -m 0755 desktop /usr/local/bin/orbit-desktop
+install -m 0644 setup.service /etc/systemd/system/orbit-setup.service
+systemctl daemon-reload
+systemctl disable --now ssh.socket ssh.service 2>/dev/null || true
+systemctl mask --now getty@tty1.service
+systemctl enable orbit-setup.service
+systemctl start --no-block orbit-setup.service

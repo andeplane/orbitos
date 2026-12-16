@@ -1,0 +1,24 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Orbit Assist
+GenericName=Interactive coding assistant
+Comment=Open Codex or Claude Code in an Xfce terminal
+Exec=orbit-assist --window
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+Keywords=Codex;Claude;Agent;Terminal;
+Actions=Codex;Claude;Shortcuts;
+
+[Desktop Action Codex]
+Name=Open Codex
+Exec=orbit-assist --window codex
+
+[Desktop Action Claude]
+Name=Open Claude Code
+Exec=orbit-assist --window claude
+
+[Desktop Action Shortcuts]
+Name=Show Orbit shortcuts
+Exec=xfce4-terminal --hold --execute orbit-shortcuts

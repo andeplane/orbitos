@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OrbitOS · Browser VM</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/xterm.js"></script>
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header><strong>OrbitOS</strong><span>Browser VM</span><output id="state">Loading</output></header>
+  <main>
+    <form id="configure">
+      <h1>Start a 64-bit machine</h1>
+      <p id="intro">Choose the Debian 13 generic QCOW2 disk and the OrbitOS seed. This browser keeps a private copy of both files and a writable disk.</p>
+      <fieldset id="files">
+        <label>Architecture<select id="arch"><option value="amd64">x86-64 · AMD64</option><option value="arm64">AArch64 · ARM64</option></select></label>
+        <label>Boot disk<input id="disk" type="file" accept=".qcow2" required></label>
+        <label>OrbitOS setup CD<input id="seed" type="file" accept=".iso" required></label>
+      </fieldset>
+      <label>Internet relay <small>Optional</small><input id="relay" type="url" autocomplete="off" placeholder="wss://"></label>
+      <p>First boot needs a trusted Tidemark relay to download the desktop. Leave this blank for an offline boot to the setup prompt.</p>
+      <button class="primary" type="submit" id="start" disabled>Start machine</button>
+    </form>
+    <section id="machine" hidden>
+      <nav>
+        <button id="display" aria-pressed="true">Display</button>
+        <button id="console" aria-pressed="false">Serial</button>
+        <span id="network" aria-live="polite"></span>
+        <button id="shutdown">Shut down</button>
+        <button id="stop">Force off</button>
+      </nav>
+      <div id="viewport">
+        <canvas id="screen" tabindex="0" aria-label="Virtual machine display"></canvas>
+        <div id="serial" hidden></div>
+      </div>
+      <p id="progress" aria-live="polite"></p>
+    </section>
+    <div id="error" role="alert"></div>
+  </main>
+</body>
+</html>

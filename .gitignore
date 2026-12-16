@@ -1,0 +1,16 @@
+node_modules/
+captures/
+OrbitOS.html
+.DS_Store
+__pycache__/
+*.pyc
+*.vmdk
+*.iso
+*.qcow2
+*.vmwarevm/
+
+# Obtain optional historical Buildroot/BIOS files via tools/fetch-preview.py.
+web/linux/vendor/*.bin
+*.qcow2.gz
+*.orbitvm
+site/

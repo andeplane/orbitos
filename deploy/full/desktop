@@ -1,0 +1,7 @@
+#!/bin/sh
+# Xfce runs this as the logged-in desktop user.
+set -eu
+cd "$HOME"
+orbit-shortcuts --login >/dev/null 2>&1 &
+export PATH="$HOME/.local/bin:$PATH"
+exec /usr/bin/node /opt/orbit/tools/native.mjs

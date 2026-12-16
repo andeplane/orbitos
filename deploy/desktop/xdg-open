@@ -1,0 +1,6 @@
+#!/bin/sh
+# The minimal Xfce image may have no default browser selected yet.
+case "${1:-}" in
+  http://127.0.0.1:*/\#orbit-native=*) exec /usr/bin/firefox-esr "$1" ;;
+  *) exec /usr/bin/xdg-open "$@" ;;
+esac

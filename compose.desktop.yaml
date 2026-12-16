@@ -1,0 +1,17 @@
+name: orbit-desktop
+services:
+  desktop:
+    build:
+      context: .
+      dockerfile: deploy/desktop/Dockerfile
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - home:/home/orbit
+    shm_size: "768m"
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  home:

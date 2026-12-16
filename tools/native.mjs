@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+// Per-user Debian desktop service. Only the user's private Unix socket and
+// an explicitly launched, paired browser tab have session authority.
+import {randomBytes, timingSafeEqual} from 'node:crypto'
+import {createServer as httpServer} from 'node:http'
+import {createServer as socketServer, createConnection} from 'node:net'
+import {spawn,execFile} from 'node:child_process'
+import {homedir,arch,release} from 'node:os'
+import {fileURLToPath} from 'node:url'
+import {join,basename,extname,resolve} from 'node:path'
+import {promisify} from 'node:util'
+import {mkdirSync,lstatSync,readFileSync,renameSync,writeFileSync,realpathSync,unlinkSync,chmodSync,existsSync,accessSync,constants} from 'node:fs'
+import {readFile} from 'node:fs/promises'
+import {createSystem} from '../web/runtime.mjs'
+import {createCore} from '../web/core.mjs'
+import {seed} from '../web/seed.mjs'
+import {createViewChannel} from './view-channel.mjs'
+
+if(process.platform!=='linux'||!['x64','arm64'].includes(arch())||process.getuid()===0)
+  throw Error('Run OrbitOS as your regular user in 64-bit Linux.')
+process.umask(0o077)
+const noOpen=process.argv.includes('--no-open')
+const home=homedir()
+const runtime=join(process.env.XDG_RUNTIME_DIR||join(home,'.local/state'),'orbitos')
+const state=join(process.env.XDG_DATA_HOME||join(home,'.local/share'),'orbitos')
+const project=join(home,'Orbit')
+const files=join(project,'objects')
+const socket=join(runtime,'control.sock')
+const db=join(state,'workspace.json')
+const web=realpathSync(fileURLToPath(new URL('../web/',import.meta.url)))
+const local=join(home,'.local/bin')
+process.env.PATH=local+':'+process.env.PATH
+for(const dir of [state,runtime,project,files,local]){
+  mkdirSync(dir,{recursive:true,mode:0o700})
+  const info=lstatSync(dir)
+  if(!info.isDirectory()||info.uid!==process.getuid()||(info.mode&0o022))
+    throw Error('Use a private user-owned directory for '+dir)
+}
+chmodSync(runtime,0o700)
+function send(request){
+  return new Promise((ok,fail)=>{
+    const c=createConnection(socket)
+    let data=''
+    c.on('error',fail).on('connect',()=>c.write(JSON.stringify(request)+'\n'))
+    c.on('data',buf=>{data+=buf}).on('end',()=>{try{ok(JSON.parse(data))}catch(e){fail(e)}})
+  })
+}
+if(existsSync(socket)){
+  try {
+    const reply=await send({name:noOpen?'system.status':'desktop.open',args:{}})
+    if(reply.error)throw Error(reply.error)
+    process.exit(0)
+  }catch(e){if(e.code!=='ECONNREFUSED'||!lstatSync(socket).isSocket())throw e;unlinkSync(socket)}
+}
+const token=()=>randomBytes(32).toString('base64url')
+function atomic(path,body){
+  const tmp=path+'.'+token()+'.tmp'
+  writeFileSync(tmp,body,{flag:'wx',mode:0o600,flush:true})
+  renameSync(tmp,path)
+}
+function load(){return JSON.parse(readFileSync(db,'utf8'))}
+if(!existsSync(db))atomic(db,JSON.stringify(createCore(seed).state))
+const store={mode:'Linux disk',snapshot:load(),load,save(value,before){
+  if(load().revision!==before)throw Object.assign(Error('Workspace changed on disk. Retry.'),{name:'ConflictError'})
+  atomic(db,JSON.stringify(value))
+}}
+const apps={
+  terminal:['xfce4-terminal','Terminal'],geany:['geany','Geany'],files:['thunar','Files'],
+  browser:['firefox-esr','Firefox'],vscode:['code','Visual Studio Code'],cursor:['cursor','Cursor'],
+  codex:['codex','Codex CLI'],claude:['claude','Claude Code']
+}
+function installed(exe){
+  return process.env.PATH.split(':').filter(d=>d.startsWith('/')).some(d=>{
+    try{accessSync(join(d,exe),constants.X_OK);return true}catch{return false}
+  })
+}
+function launch(program,args=[]){
+  return new Promise((yes,no)=>{
+    const proc=spawn(program,args,{detached:true,stdio:'ignore',cwd:project})
+    proc.once('error',no)
+    proc.once('spawn',()=>{proc.unref();yes({started:program})})
+  })
+}
+const exec=promisify(execFile)
+let workdir=project
+const boot=async()=>({
+  async run(command){
+    // Each shell entry is a separate child. Record its final working directory.
+    const mark=token()
+    try {
+      const {stdout}=await exec('/bin/bash',['-c',
+        'exec 2>&1\ntrap \'printf "\\n'+mark+'%s" "$PWD"\' EXIT\n'+command],
+        {cwd:workdir,timeout:30000,maxBuffer:2*1024*1024,env:{...process.env,ORBIT_OBJECTS:files}})
+      const at=stdout.lastIndexOf('\n'+mark)
+      if(at<0)return stdout
+      workdir=stdout.slice(at+mark.length+1)
+      return stdout.slice(0,at)
+    }catch(e){
+      if(e.code==='ENOENT')workdir=project
+      throw Error(e.killed?'Command timed out':e.stdout?.split('\n'+mark)[0]?.trim()||'Command exited with status '+e.code)
+    }
+  },
+  writeFile(path,body){atomic(join(files,basename(path)),body)},
+  readFile(path){
+    const target=join(files,basename(path))
+    const stat=lstatSync(target)
+    if(!stat.isFile()||stat.size>2097152)throw Error('Choose a regular file up to 2 MiB')
+    return readFileSync(target,'utf8')
+  },stop(){}
+})
+const system=createSystem({store,boot,directory:files})
+const {register,run}=system
+const appSchema={app:{type:'string',enum:Object.keys(apps)}}
+const demo=existsSync('/etc/orbitos-demo')
+const welcomed=join(state,'welcome-v1')
+const installers=['codex','claude','vscode','cursor']
+register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
+  atomic(welcomed,'done\n')
+  return true
+})
+register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
+  {provider:{type:'string',enum:['codex','claude']}},[],({provider})=>{
+    if(demo) throw Error('This offline demo has no model connection. Use the local launcher or a VM for coding assistants.')
+    return launch('orbit-assist',provider?['--window',provider]:['--window'])
+  })
+register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screenshots. The PNG remains local.',{},[],async()=>{
+  const {stdout}=await exec('orbit-screenshot',[],{timeout:20000})
+  return {path:stdout.trim()}
+})
+register('desktop.apps','List native Linux applications and available installers.',{},[],()=>
+  Object.entries(apps).map(([app,[exe,title]])=>({app,title,installed:installed(exe),installable:!demo&&installers.includes(app)})),false)
+register('desktop.launch','Launch a native Linux application.',appSchema,['app'],({app})=>{
+  const [exe,title]=apps[app]
+  if(!installed(exe))throw Error('Install '+title+' first')
+  if(['codex','claude'].includes(app))return launch('xfce4-terminal',['--execute',exe])
+  return launch(exe,['files','vscode','cursor'].includes(app)?[project]:[])
+})
+register('desktop.install','Open the requested installer in an interactive terminal.',
+  {app:{type:'string',enum:installers}},['app'],({app})=>{
+    if(demo)throw Error('This offline demo has no package network. Install with the local launcher or a VM.')
+    return launch('xfce4-terminal',['--hold','--execute','orbit-install',app])
+  })
+register('desktop.platform','Identify the running system and workspace paths.',{},[],()=>({
+  arch:arch(),kernel:release(),project,files,backend:'native',demo,firstRun:!existsSync(welcomed)
+}),false)
+const view=createViewChannel()
+let origin,grant,session
+register('desktop.open','Open the native session in the default web browser.',{},[],()=>{
+  // Firefox's first launch on an emulated machine can take several minutes.
+  // A new launch invalidates the previous invitation immediately.
+  grant={value:token(),expires:Date.now()+300000}
+  return launch('xdg-open',[origin+'/#orbit-native='+grant.value]).catch(()=>{
+    grant=null
+    throw Error('Cannot open OrbitOS. Check xdg-open and your default browser.')
+  })
+})
+const typed={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.svg':'image/svg+xml'}
+function matches(a,b){
+  return !!a&&!!b&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+}
+const http=httpServer(async(req,res)=>{
+  const end=(status,result)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(result))}
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('X-Frame-Options','DENY')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('Referrer-Policy','same-origin')
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  if(!origin||'http://'+req.headers.host!==origin)return end(403,{error:'Invalid host'})
+  try{
+    if(req.method==='GET'){
+      const file=req.url==='/'?'index.html':req.url.slice(1)
+      if(!/^[a-zA-Z0-9._/-]+$/.test(file)||file.includes('..'))return end(404,{})
+      if(file==='view.mjs'){
+        const script=await readFile(new URL('./view.mjs',import.meta.url))
+        res.writeHead(200,{'Content-Type':'text/javascript'});res.end(script);return
+      }
+      const path=realpathSync(resolve(web,file))
+      const mime=typed[extname(path)]
+      if(!mime||!path.startsWith(web+'/'))return end(404,{})
+      const data=file==='index.html'
+        ? (await readFile(path,'utf8')).replace('src="app.mjs"','src="view.mjs"')
+        : await readFile(path)
+      res.writeHead(200,{'Content-Type':mime});res.end(data);return
+    }
+    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')
+      return end(403,{error:'Use the local desktop'})
+    const auth=req.headers.authorization?.slice(7)
+    if(req.url==='/pair'&&grant&&Date.now()<grant.expires&&matches(auth,grant.value)){
+      view.close();grant=null;session=token();return end(200,{value:session})
+    }
+    if(!['/command','/view','/view-result'].includes(req.url)||!matches(auth,session))return end(403,{error:'Reopen Orbit from the application menu.'})
+    const chunks=[]
+    let size=0
+    for await(const chunk of req){
+      if((size+=chunk.length)>16*1024*1024)return end(413,{error:'Request too large'})
+      chunks.push(chunk)
+    }
+    if(!matches(auth,session))return end(403,{error:'Session changed'})
+    const body=JSON.parse(Buffer.concat(chunks))
+    if(req.url==='/view')return view.connect(res,body.commands)
+    if(req.url==='/view-result')return end(200,{value:view.complete(body)})
+    const {name,args}=body
+    if(name==='desktop.open')throw Error('Use the local launcher to open a session')
+    end(200,{value:await run(name,args)})
+  }catch(e){if(!res.headersSent)end(e.code==='ENOENT'?404:400,{error:e.message})}
+})
+const server=socketServer(client=>{
+  let text='',received=false
+  client.setEncoding('utf8')
+  client.on('error',()=>{})
+  client.on('data',async chunk=>{
+    if(received)return
+    text+=chunk
+    if(text.length>16777216)return client.destroy()
+    if(!text.includes('\n'))return
+    received=true
+    try{
+      const {name,args}=JSON.parse(text)
+      const value=await view.dispatch(run,name,args)
+      client.end(JSON.stringify({value})+'\n')
+    }catch(e){client.end(JSON.stringify({error:e.message})+'\n')}
+  })
+})
+await system.start()
+await new Promise(resolve=>http.listen(0,'127.0.0.1',resolve))
+origin='http://127.0.0.1:'+http.address().port
+await new Promise(resolve=>server.listen(socket,resolve))
+chmodSync(socket,0o600)
+console.log('OrbitOS native service ready on '+socket)
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{
+  view.close();server.close();http.close();process.exit(0)
+})
+if(!noOpen)await run('desktop.open')

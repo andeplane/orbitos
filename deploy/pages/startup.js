@@ -168,16 +168,16 @@ export function setupPower(record) {
   $('quick-setup').hidden = record.desktop>=4
   $('mount-instructions').hidden = !record.hostfs
   $('mount-upgrade').hidden = !!record.hostfs
-  $('quick-setup').addEventListener('click',()=>{
-    $('network-help').open = true
-    toggle()
-  },options)
+  $('quick-setup').addEventListener('click',()=>toggle(true),options)
   $('app-full').addEventListener('click', () => {
     for (const type of ['keydown','keyup'])
       $('screen').dispatchEvent(new KeyboardEvent(type,{code:'F11',key:'F11',cancelable:true}))
   },options)
-  function toggle() {
+  function toggle(showNetwork=false) {
     if (menu.open) return menu.close()
+    // A previous close event may still be queued when the menu reopens.
+    $('network-help').open = showNetwork
+    $('folder-help').open = false
     if (!$('assist-panel')?.hidden) $('assist-close')?.click()
     menu.showModal()
     if ($('network-help').open) menu.scrollTop=0
@@ -200,9 +200,7 @@ export function setupPower(record) {
     if (event.target.closest('button') || event.target===menu) menu.close()
   },options)
   menu.addEventListener('close',()=>{
-    $('network-help').open = false
-    $('folder-help').open = false
-    $('screen').focus()
+    if (!menu.open) $('screen').focus()
   },options)
   return () => {
     abort.abort()
@@ -217,7 +215,7 @@ export function fullscreen() {
     const machine = $('machine')
     machine.style.setProperty('--bar',Math.min(52,Math.max(29,37*canvas.clientHeight/(canvas.height||900)))+'px')
     machine.style.setProperty('--slot',Math.min(68,Math.max(32,42*canvas.clientWidth/(canvas.width||1440)))+'px')
-    machine.classList.toggle('compact',canvas.width<1140)
+    machine.classList.toggle('compact',canvas.width<1300)
   }
   new ResizeObserver(size).observe(canvas)
   new MutationObserver(size).observe(canvas,{attributeFilter:['width','height']})

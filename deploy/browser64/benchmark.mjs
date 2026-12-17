@@ -20,7 +20,7 @@ const log = data => console.log(JSON.stringify({ms:ms(),...data}))
 try {
   await page.goto('https://andeplane.github.io/orbitos/',{waitUntil:'domcontentloaded',timeout:80000})
   await page.waitForFunction(()=>crossOriginIsolated)
-  let state, label, downloaded=false
+  let state, label, downloaded=false, milestone=0
   while(ms()<1200000) {
     const p = await page.evaluate(()=>({
       stage: document.querySelector('#state')?.textContent,
@@ -35,6 +35,10 @@ try {
       state=p.stage
       label=p.label
       if(state==='Running'&&!p.ready)await capture(label==='Opening OrbitOS'?'workspace':'boot')
+    }
+    if(p.stage==='Downloading' && p.percent>=milestone) {
+      log({percent:Math.floor(p.percent*100)})
+      milestone+=.1
     }
     if(!downloaded && p.stage==='Downloading' && p.percent>.2) {
       await capture('download')
@@ -73,22 +77,43 @@ try {
   await waitForDialog(false)
   await page.waitForTimeout(3000)
   await capture('desktop')
-  const samples = {F3:[],Escape:[]}
-  for (let i=0;i<7;i++) {
-    for (const key of ['F3','Escape']) {
-      const before=ms()
-      await page.keyboard.press(key)
-      await waitForDialog(key==='F3')
-      const latency=ms()-before
-      log({key,iteration:i,latency})
-      if(i>0)samples[key].push(latency)
-      if(i===0&&key==='F3')await capture('palette')
-      await page.waitForTimeout(1200)
-    }
+  await measure()
+  if(process.env.ORBIT_COMPARE_DISPLAYS==='1') {
+    const width=await screen.evaluate(c=>c.width)
+    await page.keyboard.press('Control+Alt+m')
+    await page.locator('#quality').selectOption('sharp')
+    // Linux can keep its boot resolution throughout the Xfce session.
+    await shutdown()
+    await page.locator('#start').click()
+    await page.waitForFunction(w=>document.body.classList.contains('running')&&
+      document.querySelector('#screen').width>w,width,{timeout:480000})
+    log({reboot:true})
+    await screen.focus()
+    await page.waitForTimeout(6000)
+    await waitForDialog(false)
+    await capture('sharper')
+    await measure()
   }
-  for(const [key,times] of Object.entries(samples)) {
-    times.sort((a,b)=>a-b)
-    log({key,samples:times.length,medianMs:(times[2]+times[3])/2})
+
+  async function measure() {
+    const width=await screen.evaluate(c=>c.width)
+    const samples = {F3:[],Escape:[]}
+    for (let i=0;i<7;i++) {
+      for (const key of ['F3','Escape']) {
+        const before=ms()
+        await page.keyboard.press(key)
+        await waitForDialog(key==='F3')
+        const latency=ms()-before
+        log({key,iteration:i,latency})
+        if(i>0)samples[key].push(latency)
+        if(i===0&&key==='F3')await capture('palette-'+width)
+        await page.waitForTimeout(1200)
+      }
+    }
+    for(const [key,times] of Object.entries(samples)) {
+      times.sort((a,b)=>a-b)
+      log({key,width,samples:times.length,medianMs:(times[2]+times[3])/2})
+    }
   }
 } catch(error) {
   await capture('failure')
@@ -96,10 +121,14 @@ try {
 } finally {
   try {
     if(await page.locator('body.running').count()){
-      await page.keyboard.press('Control+Alt+m')
-      await page.locator('#shutdown').click({timeout:5000})
-      await page.waitForFunction(()=>document.querySelector('#state').textContent==='Powered off',null,{timeout:180000})
-      log({shutdown:true})
+      if(!await page.locator('#power').isVisible())await page.keyboard.press('Control+Alt+m')
+      await shutdown()
     }
   } finally { await browser.close() }
+}
+
+async function shutdown() {
+  await page.locator('#shutdown').click({timeout:5000})
+  await page.waitForFunction(()=>document.querySelector('#state').textContent==='Powered off',null,{timeout:180000})
+  log({shutdown:true})
 }

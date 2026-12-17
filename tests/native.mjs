@@ -32,10 +32,13 @@ async function stop() {
   clearTimeout(timeout)
 }
 
-async function start(open) {
+async function start(open,preload) {
   const args = ['tools/native.mjs', ...(open ? [] : ['--no-open'])]
+  if (preload) args.unshift('--import',preload)
   // A failed launcher can echo its arguments in Node's child-process diagnostics.
-  daemon = spawn(process.execPath, args, {...options, timeout:0, stdio:'ignore'})
+  // Restart tests intentionally remove a stub. Never look up an actual CLI.
+  const env = open ? options.env : {...options.env,PATH:bin}
+  daemon = spawn(process.execPath, args, {...options, env, timeout:0, stdio:'ignore'})
   const socket = join(options.env.XDG_RUNTIME_DIR || join(home,'.local/state'), 'orbitos/control.sock')
   for (let i = 0; i < 200; i++) {
     if (daemon.exitCode !== null) throw Error('Native service exited during startup')
@@ -199,6 +202,18 @@ async function post(origin, path, token, from = origin) {
 async function test() {
   mkdirSync(bin, {mode:0o700})
   mkdirSync(runtime, {mode:0o700})
+  // No sign-in checks from the browser or the CLI can touch a real provider.
+  const checked = join(home,'checked-agent')
+  function stubAgent(provider,code) {
+    writeFileSync(join(bin,provider),`#!/bin/sh
+printf "%s %s\\n" "$PWD" "$*" > "$HOME/checked-agent"
+echo "Private account details"
+echo "Private diagnostics" >&2
+exit ${code}
+`,{mode:0o700})
+  }
+  stubAgent('codex',0)
+  stubAgent('claude',1)
   symlinkSync(tool, join(bin,'orbit'))
   // Intercept only this process's desktop opener. No browser credentials are logged.
   writeFileSync(join(bin,'xdg-open'), '#!/bin/sh\numask 077\nprintf "%s" "$1" > "$HOME/key"\nmv "$HOME/key" "$HOME/launch"\n', {mode:0o700})
@@ -218,6 +233,9 @@ async function test() {
   const platform = cli('desktop.platform')
   assert.equal(platform.backend,'native')
   assert.equal(platform.files,join(home,'Orbit/objects'))
+  assert.equal(cli('system.describe',{name:'desktop.agentStatus'}).mutates,false)
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:null,demo:false,installed:false,state:'unconfigured'})
+  assert.equal(spawnSync(tool,['desktop.agentStatus','{"provider":"codex"}'],options).status,1)
   const chat = cli('system.describe',{name:'desktop.chatgpt'})
   assert.equal(chat.mutates,true)
   assert.deepEqual(chat.schema,{type:'object',properties:{},required:[],additionalProperties:false})
@@ -336,19 +354,35 @@ async function test() {
 
   const agentArgs = join(home,'assist-args')
   const preference = join(home,'.local/share/orbitos/assist-provider')
-  writeFileSync(join(bin,'orbit-assist'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/assist.tmp"\nmv "$HOME/assist.tmp" "$HOME/assist-args"\n', {mode:0o700})
+  writeFileSync(join(bin,'orbit-assist'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/assist.tmp"\n/bin/mv "$HOME/assist.tmp" "$HOME/assist-args"\n', {mode:0o700})
   async function checkAssist(command,args,provider) {
     assert.deepEqual(cli(command,args),{started:'orbit-assist'})
     for (let i=0;i<100&&!existsSync(agentArgs);i++) await delay(20)
-    assert.equal(readFileSync(agentArgs,'utf8'),'--window\n'+provider+'\n')
+    assert.equal(readFileSync(agentArgs,'utf8'),provider?'--window\n'+provider+'\n':'--window\n')
     rmSync(agentArgs)
   }
+  rmSync(checked,{force:true})
+  rmSync(preference,{force:true})
   for (const args of [{},{provider:'other'},{provider:['codex']},{provider:'codex',token:'invalid'}]) {
     assert.equal(spawnSync(tool,['desktop.connectAgent',JSON.stringify(args)],options).status,1)
+    assert.equal(spawnSync(tool,['desktop.configureAgent',JSON.stringify(args)],options).status,1)
   }
   assert.ok(!existsSync(agentArgs) && !existsSync(preference))
   cli('desktop.personalize',{providers:'Anthropic'})
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'claude',demo:false,installed:true,state:'signed-out'})
+  assert.equal(readFileSync(checked,'utf8'),'/ auth status\n')
+  rmSync(checked)
   await checkAssist('desktop.assist',{},'claude')
+  assert.deepEqual(cli('desktop.configureAgent',{provider:'none'}),{provider:null})
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:null,demo:false,installed:false,state:'unconfigured'})
+  await checkAssist('desktop.assist',{},null)
+  assert.deepEqual(cli('desktop.configureAgent',{provider:'codex'}),{provider:'codex'})
+  assert.ok(!existsSync(agentArgs) && !existsSync(checked))
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'codex',demo:false,installed:true,state:'signed-in'})
+  assert.equal(readFileSync(checked,'utf8'),'/ login status\n')
+  stubAgent('claude',2)
+  cli('desktop.configureAgent',{provider:'claude'})
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'claude',demo:false,installed:true,state:'unknown'})
   await checkAssist('desktop.connectAgent',{provider:'codex'},'codex')
   assert.equal(statSync(preference).mode & 0o777,0o600)
   assert.equal(readFileSync(preference,'utf8'),'codex\n')
@@ -359,11 +393,31 @@ async function test() {
   const final = cli('object.get',{id:'outlook'}).body
   await stop()
   delete options.env.XDG_RUNTIME_DIR
+  rmSync(join(bin,'codex'))
   await start(false)
   assert.equal(cli('object.get',{id:'outlook'}).body,final)
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'codex',demo:false,installed:false,state:'missing'})
   await checkAssist('desktop.assist',{},'codex')
   console.log('PASS Assist remembers the chosen provider across restarts and preserves one-off overrides.')
   console.log('PASS Persistent workspace after restart on the fallback socket.')
+
+  // Simulate the read-only image marker in this child only, without touching /etc.
+  await stop()
+  options.env.XDG_RUNTIME_DIR = join(home,'demo-runtime')
+  rmSync(checked)
+  const marker = join(home,'demo.mjs')
+  writeFileSync(marker,`import fs from 'node:fs'
+    import {syncBuiltinESMExports} from 'node:module'
+    const exists=fs.existsSync
+    fs.existsSync=path=>path==='/etc/orbitos-demo'||exists(path)
+    syncBuiltinESMExports()`)
+  await start(false,marker)
+  assert.deepEqual(cli('desktop.configureAgent',{provider:'claude'}),{provider:'claude'})
+  assert.equal(spawnSync(tool,['desktop.connectAgent','{"provider":"codex"}'],options).status,1)
+  assert.equal(spawnSync(tool,['desktop.assist'],options).status,1)
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'claude',demo:true,installed:true,state:'private-only'})
+  assert.ok(!existsSync(agentArgs) && !existsSync(checked))
+  console.log('PASS Demo remembers preferences without starting clients or checking accounts.')
 }
 
 try { await test() }

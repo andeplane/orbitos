@@ -56,7 +56,7 @@ The full VM needs OPFS, Web Locks, Wasm threads, service workers and cross-origi
 
 ## Browser performance
 
-The Pages desktop starts in **Faster** mode. Press **Ctrl+Alt+M** and choose **Display → Sharper** to request a larger virtual screen. The setting applies across saved disks in this browser profile.
+The Pages desktop starts in **Faster** mode. Press **Ctrl+Alt+M** and choose **Display → Sharper** to request a larger virtual screen. Save your work, shut down and start OrbitOS to apply the change. The setting applies across saved disks in this browser profile.
 
 For a repeatable check, run these from the project root with Node 22 and Chrome. Set `CHROME` to your Chrome executable if it is outside the default install location.
 
@@ -67,5 +67,7 @@ node deploy/browser64/benchmark.mjs
 ```
 
 The first benchmark uses synthetic 32-bit framebuffers. It measures the time to scan and submit each update to a canvas. Pass a previous copy of `screen.js` as an argument for a direct comparison.
+
+Set `ORBIT_COMPARE_DISPLAYS=1` for the second benchmark to repeat the same actions in Sharper mode on the same disk after shutting down the default Faster run.
 
 The second benchmark opens the public Pages site in a disposable Chrome profile and downloads a full Linux image. Allow several minutes and at least 6 GiB of free browser storage. It times the first visible response to F3 and Escape in the Linux workspace. Discard the first pair as warmup and compare the medians on the same machine. Set `ORBIT_PROOF` to a folder for screenshots. A fresh test starts offline and needs no account.

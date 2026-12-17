@@ -15,7 +15,7 @@ a{color:#4941a1;text-underline-offset:3px}
 #configure{--edge:clamp(18px,4vw,70px);display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr;align-items:center;min-height:100dvh;padding:22px var(--edge) 64px;color:white}
 .wordmark{grid-area:1/1;display:flex;align-items:center;gap:9px;font-size:27px;font-weight:710;letter-spacing:-.025em}
 .boot-links{grid-area:1/2;justify-self:end;display:flex;align-items:center;gap:clamp(2px,1.2vw,22px);margin-right:22px;font-size:15px;font-weight:550}
-.boot-links a{padding:11px 9px;text-decoration:none;color:white;text-shadow:0 1px 5px #121130;border-radius:7px}
+.boot-links a{padding:11px 9px;text-decoration:none;color:white;text-shadow:0 1px 5px #0009;border-radius:7px}
 .boot-links a:hover,.boot-links a:focus-visible{background:#17162c63;outline-color:white}
 #update{margin:18px auto 0;max-width:405px;padding:14px 18px 17px;border-radius:12px;background:#151432d9;color:white}
 #update p,#switch-hint{font-size:14px;margin:0 0 10px}
@@ -140,7 +140,7 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 .compact #quick-setup:not(:has(+.legacy)) span{display:none}
 .quality{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px;font-weight:560}
 .quality select{font-size:14px;padding:8px}
-#power{width:min(410px,94vw);max-height:calc(100dvh - 28px);overflow:auto;border:0;border-radius:16px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 14px 50px #100b3540}
+#power{width:min(410px,94vw);max-height:calc(100dvh - 28px);overflow:auto;border:0;border-radius:16px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 14px 50px #0003}
 #power::backdrop{background:#13102e70}
 #power form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #power h2{font-size:20px;letter-spacing:-.02em;text-align:center;margin:0}

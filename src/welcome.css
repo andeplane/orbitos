@@ -132,14 +132,23 @@
 .welcome-app button:not(:disabled):hover { background: #e1ddfc; }
 .welcome-app button:disabled { opacity: 1; color: #65677c; background: #f5f5f8; }
 .welcome .welcome-feedback { margin-top: 10px; font-size: 13px; }
-.agent-choices { margin: 15px 0; }
+.agent-setup { margin-bottom: 16px; }
+.agent-setup p { font-size: 14px; line-height: 1.45; margin: 8px 0; }
+.agent-setup .welcome-hint, .agent-setup .tour-host { font-size: 13px; color: #55566c; }
+.agent-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 9px; margin: 14px 0 10px; }
+.agent-choices button[aria-pressed=true] { background: #f1eeff; border-color: var(--accent); }
+.agent-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+.agent-actions strong { display: inline-flex; gap: 5px; align-items: center; margin-right: auto; }
+.agent-actions strong.verified { color: #137456; }
+.agent-actions button { min-height: 34px; }
+.agent-actions button:not(.primary) { color: var(--accent); }
 .agent-choices button {
   width: 100%;
-  padding: 11px 5px;
-  gap: 12px;
+  padding: 11px;
+  gap: 8px;
   color: var(--accent);
   text-align: left;
-  border-block-start: 1px solid var(--line);
+  border: 1px solid var(--line);
 }
 .agent-choices button > span:nth-child(2) {
   flex: 1;
@@ -190,7 +199,7 @@
   margin-top: 17px;
   padding-top: 13px;
 }
-.tour-host strong:first-child { display: block; color: var(--ink); margin-bottom: 3px; }
+.tour-host > strong:first-child { display: block; color: var(--ink); margin-bottom: 3px; }
 .tour-host kbd { font: 600 12px var(--mono); }
 .tour .tour-secondary { color: #4232ac; background: #ece9ff; font-weight: 570; }
 .tour .tour-secondary:hover { background: #e0dbff; }

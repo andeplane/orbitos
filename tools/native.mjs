@@ -70,11 +70,14 @@ const apps={
   browser:['firefox-esr','Firefox'],vscode:['code','Visual Studio Code'],cursor:['cursor','Cursor'],
   codex:['codex','Codex CLI'],claude:['claude','Claude Code']
 }
-function installed(exe){
-  return process.env.PATH.split(':').filter(d=>d.startsWith('/')).some(d=>{
-    try{accessSync(join(d,exe),constants.X_OK);return true}catch{return false}
-  })
+function executable(exe){
+  for(const dir of process.env.PATH.split(':')){
+    if(!dir.startsWith('/'))continue
+    const path=join(dir,exe)
+    try{accessSync(path,constants.X_OK);return path}catch{}
+  }
 }
+const installed=exe=>!!executable(exe)
 function launch(program,args=[]){
   return new Promise((yes,no)=>{
     const proc=spawn(program,args,{detached:true,stdio:'ignore',cwd:project})
@@ -198,25 +201,55 @@ register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
   return true
 })
 const agentFile=join(state,'assist-provider')
-const agentSchema={provider:{type:'string',enum:['codex','claude']}}
+const providers=['codex','claude']
+const agentSchema={provider:{type:'string',enum:providers}}
+function selectedAgent(){
+  if(existsSync(agentFile)){
+    const saved=readFileSync(agentFile,'utf8').trim()
+    // An explicit "none" overrides the onboarding profile, even on restart.
+    return providers.includes(saved)?saved:null
+  }
+  const choices=(currentProfile()?.providers||'').split(',').filter(v=>['OpenAI','Anthropic'].includes(v))
+  if(choices.length!==1)return null
+  return choices[0]==='OpenAI'?'codex':'claude'
+}
+function saveAgent(provider){
+  atomic(agentFile,provider+'\n')
+  return {provider:provider==='none'?null:provider}
+}
+register('desktop.configureAgent','Choose a default assistant or clear the choice without launching it.',
+  {provider:{type:'string',enum:[...providers,'none']}},['provider'],({provider})=>saveAgent(provider))
+function loginState(program,provider){
+  // Status output can contain account details. Inspect only the exit code,
+  // outside the user's project and without an interactive terminal.
+  return new Promise(resolve=>{
+    const args=provider==='codex'?['login','status']:['auth','status']
+    const proc=spawn(program,args,{cwd:'/',stdio:'ignore',timeout:6000,killSignal:'SIGKILL'})
+    proc.once('error',()=>resolve('unknown'))
+    proc.once('close',code=>resolve(code===0?'signed-in':code===1?'signed-out':'unknown'))
+  })
+}
+register('desktop.agentStatus','Check the preferred assistant and its local CLI sign-in status.',
+  {},[],async()=>{
+    const provider=selectedAgent()
+    const program=provider&&executable(provider)
+    const result={provider,demo,installed:!!program}
+    if(demo)return {...result,state:'private-only'}
+    if(!provider)return {...result,state:'unconfigured'}
+    if(!program)return {...result,state:'missing'}
+    return {...result,state:await loginState(program,provider)}
+  },false)
 register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
   agentSchema,[],({provider})=>{
     if(demo) throw Error('Coding assistants are disabled in this demo. Use the local launcher or a native VM.')
-    if(!provider&&existsSync(agentFile)){
-      const saved=readFileSync(agentFile,'utf8').trim()
-      if(agentSchema.provider.enum.includes(saved))provider=saved
-    }
-    if(!provider){
-      const choices=(currentProfile()?.providers||'').split(',').filter(v=>['OpenAI','Anthropic'].includes(v))
-      if(choices.length===1)provider=choices[0]==='OpenAI'?'codex':'claude'
-    }
+    provider??=selectedAgent()
     return launch('orbit-assist',provider?['--window',provider]:['--window'])
   })
 register('desktop.connectAgent','Open the selected assistant and remember it for future Assist sessions.',
   agentSchema,['provider'],async({provider})=>{
     const result=await run('desktop.assist',{provider})
     // The client handles sign-in. Only the launcher preference belongs here.
-    atomic(agentFile,provider+'\n')
+    saveAgent(provider)
     return result
   })
 register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screenshots. The PNG remains local.',{},[],async()=>{

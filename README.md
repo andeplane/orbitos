@@ -16,11 +16,12 @@ During startup, switch a chart to a table, change a note used in two documents o
 
 1. Choose an hour in the sample aurora readings.
 2. At **Connect OrbitOS**, [connect Linux to the web](#start-with-internet) or choose **Skip for now**.
-3. **Try ChatGPT** suggests a question for that hour. When Linux is online, **Open ChatGPT** opens a private Firefox window inside the guest. OrbitOS sends no question or workspace content. Choose **Open field notes** to see the sample even offline.
+3. At **Connect an agent**, choose **Codex** or **Claude Code** for **Assist**. The public demo saves your choice on its own disk. For sign-in, press **Ctrl+Alt+M** (**Control+Option+M** on Mac) and choose **Set up a private agent**. Choose your client again on the private desktop.
+4. **Try ChatGPT** suggests a question for that hour. When Linux is online, **Open ChatGPT** opens a private Firefox window inside the guest. OrbitOS sends no question or workspace content. Choose **Open field notes** to see the sample even offline.
 
 For your own account, press **Ctrl+Alt+M → Open ChatGPT in this browser** on Pages. This uses your regular browser outside Linux, regardless of the guest’s connection or disk version. ChatGPT controls availability and sign-in.
 
-Use **Skip all** to go straight to the workspace. Choose **Welcome** to replay the tour or **Assist** on Pages to jump to the ChatGPT step. If the tour is missing, [try the updated desktop](https://andeplane.github.io/orbitos/docs/browser/#update) and keep your existing disk.
+Use **Skip all** to go straight to the workspace. Choose **Welcome** to replay the tour or **Assist** on Pages to jump to **Connect an agent**. If the agent step is missing, [try the updated desktop](https://andeplane.github.io/orbitos/docs/browser/#update) and keep your existing disk.
 
 ## Make it yours
 
@@ -32,7 +33,11 @@ Choose **Personalize** on the first or last tour step.
 4. Choose one or more AI providers, or none. The selection is a preference. Signing in is a separate action.
 5. Review [optional applications](docs/images/recommendations.png). Choosing **Finish** opens a document linked to your working notes and any first task. The first task is a record of your goal with no executable steps until you add them. **Skip all** leaves the sample workspace available.
 
-Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. On a private desktop, choose **Welcome → Connect an agent** to open Codex and sign in with ChatGPT or launch Claude Code and sign in there. **Assist** remembers this choice. Until you choose a client, it uses the single supported provider from your profile, if any. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
+Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one.
+
+Open **System → Agent** to change your choice or [sign in on a private desktop](APPS.md#connect-an-agent-on-a-private-desktop). **Assist** opens your preferred client there. Before you set a preference, OrbitOS uses your profile if it lists exactly one supported provider. **Forget choice** clears the preference and leaves the client signed in.
+
+Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
 
 ## Start with internet
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Start an interactive coding assistant in this user's Orbit workspace."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,9 +11,33 @@ import sys
 NAMES = {"codex": "Codex CLI", "claude": "Claude Code"}
 
 
+def preferred_agent():
+    # Xfce launchers also work before the desktop service has started.
+    # Keep the explicit preference and profile fallback in sync with selectedAgent.
+    state = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "orbitos"
+    try:
+        choice = (state / "assist-provider").read_text(encoding="utf-8").strip()
+        return choice if choice in NAMES else None
+    except FileNotFoundError:
+        pass
+    except (OSError, UnicodeError):
+        return None
+    try:
+        profile = json.loads((state / "profile.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    providers = profile.get("providers") if isinstance(profile, dict) else None
+    if isinstance(providers, str):
+        clients = {"OpenAI": "codex", "Anthropic": "claude"}
+        choices = [clients[key] for key in providers.split(",") if key in clients]
+        if len(choices) == 1:
+            return choices[0]
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("provider", nargs="?", choices=NAMES, help="Omit to choose in the terminal")
+    parser.add_argument("provider", nargs="?", choices=NAMES, help="Omit to use your preferred agent or choose in the terminal")
     parser.add_argument("--window", action="store_true", help="Always open a new Xfce terminal")
     parser.add_argument("--terminal", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -35,6 +60,7 @@ def main():
         input("Press Enter to close.")
         return
 
+    provider = provider or preferred_agent()
     project = Path.home() / "Orbit"
     project.mkdir(mode=0o700, exist_ok=True)
     if project.is_symlink() or project.stat().st_uid != os.getuid():

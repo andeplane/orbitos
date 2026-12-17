@@ -98,7 +98,13 @@ orbit ui.view '{"view":"graph"}'</code></pre>
 <pre><code>orbit desktop.apps
 orbit mounts.list</code></pre>
 <p>Look for the application ID and its <code>installed</code> flag. For example, <code>orbit desktop.launch '{"app":"geany"}'</code> asks Linux to launch Geany if installed. Check the window to confirm it opened. Other applications need their own interfaces for actions inside them. For a host share, use a name returned by <code>mounts.list</code> with <code>mounts.open</code>.</p>
-<p>On a desktop with assistants enabled, <code>orbit desktop.assist '{"provider":"codex"}'</code> opens an interactive assistant terminal. You can also specify <code>claude</code>. Installation and account sign-in may be required. Review which files and workspace data your chosen client can send to its provider.</p>
+<h3>Choose the agent for Assist</h3>
+<p>Use <strong>Welcome → Connect an agent</strong> or <strong>System → Agent</strong>. These commands save the same preference and check the client’s local sign-in status without opening a terminal.</p>
+<pre><code>orbit desktop.configureAgent '{"provider":"codex"}'
+orbit desktop.agentStatus</code></pre>
+<p>Use <code>claude</code> for Claude Code or <code>none</code> for <strong>Forget choice</strong>. Clearing a preference leaves the client session intact. The demo reports <code>private-only</code>. Choose your client again on a <a href="../run/#agent">private desktop</a> to sign in.</p>
+<p>On a private desktop, <code>orbit desktop.connectAgent '{"provider":"codex"}'</code> opens the interactive client and remembers your choice. Confirm installation and sign in there if prompted. Run <code>orbit desktop.agentStatus</code> again. A <code>signed-in</code> result reflects the client’s login check. OrbitOS makes no test request to a model.</p>
+<p>Use <code>orbit desktop.assist</code> to open your preferred client or <code>orbit desktop.assist '{"provider":"claude"}'</code> to open Claude Code once. Review which files and workspace data your chosen client can send to its provider.</p>
 
 <h2 id="headless">Run without a visible desktop</h2>
 <p>From the root of the <a href="https://github.com/andeplane/orbitos">OrbitOS source tree</a>, use Node.js 22.22 or newer. This example creates a private directory and a separate starter workspace. It reads the forecast and its backlinks in one session.</p>

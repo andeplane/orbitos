@@ -18,6 +18,7 @@ on:
       - 'deploy/browser64/package*.json'
       - 'deploy/browser64/screen.js'
       - 'deploy/apps/orbit-install'
+      - 'deploy/apps/orbit-assist'
       - 'docs/images/recommendations.png'
       - '.github/workflows/pages.yml'
       - 'web/*.svg'

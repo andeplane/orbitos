@@ -38,6 +38,7 @@ jobs:
           BROWSER_PATH=$(command -v google-chrome) node tests/native.mjs
           CHROME=$(command -v google-chrome) node tests/network.mjs
           python3 tests/hostfs-guest.py
+          python3 tests/assist-preference.py
           sh tests/login.sh
       - name: Test the loopback launcher and synthetic sign-in links
         working-directory: deploy/browser64

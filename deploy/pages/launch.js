@@ -5,7 +5,7 @@ import {typeLine} from './keyboard.js'
 import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
-const latest = 4
+const latest = 5
 const version = disk => disk.desktop ?? 1
 const uid = () => crypto.randomUUID()
 const local = () => JSON.parse(localStorage.getItem(key) || 'null')
@@ -66,7 +66,7 @@ function desktopChoices() {
   $('switch-hint').textContent = 'After shutdown, you can choose a desktop. Each keeps its own files and apps.'
   if (!targets.length) return
   $('update-info').textContent = 'Desktop v'+version(current)+' is selected. '+(upgrade
-    ? 'Try the new setup and folder controls on a separate disk. Your existing desktops and files stay here.'
+    ? 'Try the new agent settings on a separate disk. Your existing desktops and files stay here.'
     : 'Each desktop keeps its own files and apps. Switch here after shutdown.')
   const first = $('switch-desktop')
   choices.replaceChildren(first)
@@ -181,6 +181,25 @@ async function locked(fn, target) {
     }
   }
 }
+// Chrome inflates the archive in small pieces. Group them before crossing
+// into the browser's file service, keeping the final partial write as well.
+function diskWrites() {
+  let parts=[], bytes=0
+  function flush(controller) {
+    if (!bytes) return
+    controller.enqueue(new Blob(parts))
+    parts=[]
+    bytes=0
+  }
+  return new TransformStream({
+    transform(part,controller) {
+      bytes+=part.byteLength
+      parts.push(part)
+      if (bytes>=1024*1024) flush(controller)
+    },
+    flush
+  })
+}
 async function download(output) {
   const parts = manifest.parts
   const abort = new AbortController()
@@ -244,7 +263,7 @@ async function download(output) {
       if (offset===parts.length) preparing('Unpacking Linux','Saving your disk in this browser.')
     }
   })
-  try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output) }
+  try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeThrough(diskWrites()).pipeTo(output) }
   finally { abort.abort() }
 }
 async function install(previous) {
@@ -276,7 +295,7 @@ async function install(previous) {
       await workspace(dir, manifest.workspace)
     }
     const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace,hostfs:manifest.hostfs===1}
-    if ([2,3,latest].includes(manifest.desktop) && manifest.workspace) record.desktop = manifest.desktop
+    if ([2,3,4,latest].includes(manifest.desktop) && manifest.workspace) record.desktop = manifest.desktop
     if (previous) record.other = previous
     localStorage.setItem(key,JSON.stringify(record))
     return record

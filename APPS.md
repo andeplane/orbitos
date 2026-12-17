@@ -30,9 +30,13 @@ The installer never asks for an AI token. In a private VM, complete any account 
 
 ## Connect an agent on a private desktop
 
-Choose **Welcome → Connect an agent** to set your **Assist** shortcut. Open Codex to [sign in with ChatGPT](https://learn.chatgpt.com/docs/auth) or launch [Claude Code](https://code.claude.com/docs/en/legal-and-compliance) and sign in directly in the client. Both run in an interactive terminal in `~/Orbit`. OrbitOS remembers the client name when the launcher starts, even if you cancel setup. The client manages its own login and any saved session. A ChatGPT website session alone grants no agent access.
+On the public demo, **Assist** opens the **Connect an agent** tour step. Press **Ctrl+Alt+M** (**Control+Option+M** on Mac) and choose **Set up a private agent**. The private desktop uses a separate disk, so choose your client again there.
 
-Use the same screen to switch clients later. For sign-in outside the VM, see [Sign in through your regular browser](#sign-in-through-your-regular-browser).
+1. In **Welcome → Connect an agent** or **System → Agent**, select **Codex** or **Claude Code**. This saves your preference for **Assist**.
+2. Choose **Open Codex** or **Open Claude Code**. Confirm installation if prompted. In the terminal, [sign in with ChatGPT](https://learn.chatgpt.com/docs/auth) in Codex or sign in directly in [Claude Code](https://code.claude.com/docs/en/legal-and-compliance). For sign-in outside the VM, see [Sign in through your regular browser](#sign-in-through-your-regular-browser).
+3. Return to OrbitOS and choose **Check again**. **Signed in** means the client reports a saved login. OrbitOS makes no test request to a model.
+
+**Assist** opens your chosen client in `~/Orbit`. Use **System → Agent** to switch clients. **Forget choice** clears only your preference. To sign out, use the client itself.
 
 ## Try the connection to OrbitOS
 

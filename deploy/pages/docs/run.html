@@ -36,11 +36,13 @@ cd orbitos</code></pre>
 <p>Keep the launcher open, follow the prompts and choose a password for <code>orbit</code>. Debian installs the desktop on first boot. For authentication in your regular browser, follow the <a href="https://github.com/andeplane/orbitos/blob/main/APPS.md#sign-in-through-your-regular-browser">provider sign-in guide</a>. Return to the same launcher and profile for this disk.</p>
 
 <h2 id="agent">Connect an agent</h2>
-<p>Use a <a href="#local">private browser VM</a> or a <a href="#vmware">local Linux desktop</a> built from the current source. It starts with a separate disk. The public demo shares its origin with other projects. Keep personal sign-ins off that disk, even when you use the network connector.</p>
+<p>Use a <a href="#local">private browser VM</a> or a <a href="#vmware">local Linux desktop</a> built from the current source. It starts with a separate disk, so choose your agent again there. The public demo shares its origin with other projects. Keep personal sign-ins off that disk, even when you use the network connector.</p>
 <ol>
-  <li>Open <strong>Welcome → Connect an agent</strong>. Choose <strong>Open Codex</strong> or <strong>Open Claude Code</strong>. Confirm installation in the terminal if needed.</li>
+  <li>In <strong>Welcome → Connect an agent</strong> or <strong>System → Agent</strong>, select <strong>Codex</strong> or <strong>Claude Code</strong> for <strong>Assist</strong>.</li>
+  <li>Choose <strong>Open Codex</strong> or <strong>Open Claude Code</strong>. Confirm installation in the terminal if needed.</li>
   <li>Choose <strong>Sign in with ChatGPT</strong> in Codex, or sign in directly in Claude Code. If you need your regular browser for sign-in, use the <a href="https://github.com/andeplane/orbitos/blob/main/APPS.md#sign-in-through-your-regular-browser">local launcher instructions</a>. Never paste a code into a chat.</li>
+  <li>Return to OrbitOS and choose <strong>Check again</strong>. <strong>Signed in</strong> means the client reports a saved login. OrbitOS makes no test request to a model.</li>
   <li>Try asking “Use the orbit CLI to summarize my open tasks without making changes.” Review the client’s permission prompts. The agent runs in <code>~/Orbit</code> with your Linux account’s file access.</li>
 </ol>
-<p><strong>Assist</strong> opens your last choice. The client manages the session. Choose another client in Welcome to switch. Opening ChatGPT on the web is independent of this setup.</p>
+<p><strong>Assist</strong> opens your preferred client. Switch clients in <strong>System → Agent</strong>. <strong>Forget choice</strong> clears only the preference. Sign out in the client itself. Opening ChatGPT on the web is independent of this setup.</p>
 <p>From a running Linux desktop, use <code>orbit system.describe</code> to see the available commands. A long-running process needs a running host. The <a href="../agents/#headless">headless runner</a> can also operate on an independent workspace file without a graphical session. You supply the model, account and scheduling logic.</p>

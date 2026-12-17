@@ -14,6 +14,7 @@ import {Editor} from './Editor'
 import {Network,NetworkProvider} from './Network'
 import {FolderMenu,FolderProvider,HostFolders} from './Folders'
 import {Apps} from './Apps'
+import {AgentSetup} from './Agent'
 import {Welcome} from './Welcome'
 import {tourSteps,type TourStep} from './Tour'
 import {IDE,findInIDE} from './IDE'
@@ -138,7 +139,7 @@ if(!native)register('ide.server','Open your local code-server container on port 
   window.open('http://127.0.0.1:8443/','_blank','noopener,noreferrer');return true
 })
 if(native)register('ui.welcome','Take the quick tour or personalize this workspace.',{},[],()=>{popup({kind:'welcome'});return true})
-if(native)register('ui.tour','Show a lesson about sample readings, internet access or ChatGPT.',{step:oneOf(...tourSteps)},[],({step='sky'})=>{
+if(native)register('ui.tour','Show a lesson about sample readings, internet access, native agents or ChatGPT.',{step:oneOf(...tourSteps)},[],({step='sky'})=>{
   popup({kind:'welcome',tour:step});return true
 })
 if(native)register('ui.network','Show the internet status and connection help.',{},[],()=>{
@@ -222,7 +223,7 @@ function Topbar(){
     <button className="menu" onClick={()=>view('collection')}>Workspace</button>
     <button className="menu" onClick={()=>palette()}>Commands</button>
     {native&&<button className="menu" onClick={()=>action('ui.welcome')}>Welcome</button>}
-    {native&&<button className="menu" onClick={()=>platform.demo?action('ui.tour',{step:'chatgpt'}):action('desktop.assist')}>Assist</button>}
+    {native&&<button className="menu" onClick={()=>platform.demo?action('ui.tour',{step:'agent'}):action('desktop.assist')}>Assist</button>}
     <div className="grow"/>
     {storage==='Memory'&&<button onClick={()=>view('settings')}>Unsaved session</button>}
     {bridge&&<button onClick={()=>view('settings')}>MCP · {bridge}</button>}
@@ -433,10 +434,11 @@ function History(){
 }
 function NativeApps(){
   return <>
+    <h2 className="section">Agent</h2>
+    {modal?.kind!=='welcome'&&<AgentSetup run={run} demo={platform.demo}/>}
     <Apps key={modal?.kind==='welcome'?'covered':'visible'} run={run} demo={platform.demo}/>
     <div className="controls"><button onClick={()=>action('ui.welcome')}>Show welcome</button>
-      <button onClick={()=>action('desktop.screenshot').then(result=>{if(result)flash('Saved '+result.path)})}>Save screenshot</button>
-      {!platform.demo&&<button onClick={()=>action('desktop.assist')}>Open assistant</button>}</div>
+      <button onClick={()=>action('desktop.screenshot').then(result=>{if(result)flash('Saved '+result.path)})}>Save screenshot</button></div>
   </>
 }
 function Settings(){

@@ -13,7 +13,7 @@ const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 const snapshot = createCore(seed).state
 const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open',
-  'desktop.connectAgent','desktop.apps','desktop.installStatus','desktop.launch','desktop.chatgpt','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
+  'desktop.agentStatus','desktop.configureAgent','desktop.connectAgent','desktop.apps','desktop.installStatus','desktop.launch','desktop.chatgpt','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
   .map(name=>({name,description:name,mutates:false,schema:{properties:{},required:[]}}))
 const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME||process.env.BROWSER_PATH})
 try {
@@ -33,6 +33,7 @@ try {
   let job = {running:false,items:[]}
   let saved
   const chats=[], agents=[]
+  let preferred=null, authState='signed-out'
   let failAgent=false
   let failChat=false
   function complete(failed) {
@@ -65,6 +66,13 @@ try {
       })))
       if (name === 'desktop.installStatus') return send(job)
       if (name === 'desktop.launch') {launches.push(args.app);return send({started:args.app})}
+      if (name === 'desktop.agentStatus') return send({
+        provider:preferred,demo,installed:true,state:demo?'private-only':preferred?authState:'unconfigured'
+      })
+      if (name === 'desktop.configureAgent') {
+        preferred=args.provider==='none'?null:args.provider
+        return send({provider:preferred})
+      }
       if (name === 'desktop.connectAgent') {
         agents.push(args)
         return failAgent?route.fulfill({status:503,json:{error:'Launch failed'}}):send({started:'orbit-assist'})
@@ -219,7 +227,12 @@ try {
   assert.match(await welcome.innerText(),/Set up a private agent/)
   assert.equal(await button('Open Claude Code').count(),0)
   assert.equal(await welcome.getByRole('button',{name:/Open Codex/}).count(),0)
+  await button('Codex').click()
+  await welcome.getByText('Private desktop required',{exact:true}).waitFor()
+  assert.equal(await button('Codex').getAttribute('aria-pressed'),'true')
+  assert.equal(preferred,'codex')
   await inspectTour('agent-demo')
+  await button('Back').click()
   await button('Back').click()
   await button('21:00, 42% cloud cover').click()
   assert.match(await welcome.innerText(),/Kp\) is 4\.1/)
@@ -228,20 +241,34 @@ try {
   await welcome.getByText('Check unavailable',{exact:true}).waitFor()
   assert.match(await welcome.innerText(),hint)
   await button('Skip for now').click()
+  await button('Continue').click()
   assert.match(await welcome.innerText(),/21:00.*42%.*Kp 4\.1/)
   assert.match(await welcome.innerText(),/Open ChatGPT in this browser/)
   assert.equal(await button('Open ChatGPT').count(),0)
   await inspectTour('offline')
   await button('Back').click()
   await button('Back').click()
+  await button('Back').click()
   assert.equal(await button('21:00, 42% cloud cover').getAttribute('aria-pressed'),'true')
   await button('Next').click()
   await button('Skip for now').click()
+  await button('Continue').click()
   await button('Open field notes').click()
   await welcome.waitFor({state:'hidden'})
   assert.equal(await page.evaluate(async()=>(await window.orbit.run('ui.state')).id),'survey')
+  await page.evaluate(()=>window.orbit.run('ui.view',{view:'settings'}))
+  const settings=page.getByRole('region',{name:'Agent settings'})
+  await settings.getByText('Private desktop required',{exact:true}).waitFor()
+  assert.equal(await settings.getByRole('button',{name:'Codex',exact:true}).getAttribute('aria-pressed'),'true')
+  if(proof)await page.screenshot({path:join(proof,'agent-system.png'),animations:'disabled'})
+  await settings.getByRole('button',{name:'Forget choice'}).click()
+  await settings.getByText(/Choice cleared/).waitFor()
+  assert.equal(preferred,null)
+  await page.evaluate(()=>window.orbit.run('ui.open',{id:'survey'}))
   mode='offline'
   await page.getByRole('button',{name:'Assist',exact:true}).click()
+  await welcome.getByText('Private desktop required',{exact:true}).waitFor()
+  await button('Continue').click()
   await button('Connect to use Firefox in OrbitOS').click()
   await button('Check again').click()
   await welcome.getByText('Waiting for network',{exact:true}).waitFor()
@@ -251,6 +278,7 @@ try {
   await welcome.getByText('Network enabled',{exact:true}).waitFor({timeout:24500})
   assert.doesNotMatch(await welcome.innerText(),hint)
   await inspectTour('enabled')
+  await button('Continue').click()
   await button('Continue').click()
   await inspectTour('chatgpt')
   assert.deepEqual(chats,[],'No website may open on its own')
@@ -275,26 +303,44 @@ try {
   assert.doesNotMatch(await welcome.innerText(),hint)
   await button('Skip for now').click()
   assert.doesNotMatch(await welcome.innerText(),/Ctrl\+Alt\+M/)
-  await button('Personalize').click()
-  await button('Back').click()
-  await button('Open field notes').waitFor()
   assert.deepEqual(agents,[])
-  await button('Connect an agent').click()
-  await inspectTour('agent-private')
-  const codex=welcome.getByRole('button',{name:/Open Codex/})
+  await button('Codex').click()
+  await welcome.getByText('Sign-in needed',{exact:true}).waitFor()
   failAgent=true
-  await codex.click()
+  await button('Open Codex').click()
   await welcome.getByText(/Couldn’t open Orbit Assist/).waitFor()
   failAgent=false
-  await codex.click()
-  await welcome.waitFor({state:'hidden'})
-  await page.evaluate(()=>window.orbit.run('ui.welcome'))
-  await button('Connect an agent').click()
-  await welcome.getByRole('button',{name:/Open Claude Code/}).click()
-  await welcome.waitFor({state:'hidden'})
+  await button('Open Codex').click()
+  await welcome.getByText(/Continue in Terminal/).waitFor()
+  assert.equal(await welcome.getByText('Signed in',{exact:true}).count(),0)
+  authState='signed-in'
+  await button('Check again').click()
+  await welcome.getByText('Signed in',{exact:true}).waitFor()
+  assert.equal(await button('Open Codex').evaluate(b=>getComputedStyle(b).color),'rgb(255, 255, 255)')
+  await inspectTour('agent-private')
+  authState='missing'
+  await button('Claude Code').click()
+  await welcome.getByText('Installation needed',{exact:true}).waitFor()
+  await button('Open Claude Code').click()
+  await welcome.getByText(/Continue in Terminal/).waitFor()
   assert.deepEqual(agents,[{provider:'codex'},{provider:'codex'},{provider:'claude'}])
   assert.deepEqual(installs,[])
+  await button('Continue').click()
+  await button('Personalize').click()
+  await button('Back').click()
+  await button('Open field notes').click()
   await welcome.waitFor({state:'hidden'})
+  authState='unknown'
+  await page.evaluate(()=>window.orbit.run('ui.view',{view:'settings'}))
+  await settings.getByText('Couldn’t check sign-in',{exact:true}).waitFor()
+  authState='signed-in'
+  await settings.getByRole('button',{name:'Check again'}).click()
+  await settings.getByText('Signed in',{exact:true}).waitFor()
+  assert.equal(await settings.getByRole('button',{name:'Claude Code',exact:true}).getAttribute('aria-pressed'),'true')
+  if(proof)await page.screenshot({path:join(proof,'agent-system-private.png'),animations:'disabled'})
+  await settings.getByRole('button',{name:'Forget choice'}).click()
+  await settings.getByText('Choose an agent',{exact:true}).waitFor()
+  assert.equal(preferred,null)
   demo=true
   mode='error'
   await page.reload()

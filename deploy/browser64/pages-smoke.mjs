@@ -11,11 +11,16 @@ const site = new URL('../../site/', import.meta.url)
 const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 
-const disk = gzipSync(Buffer.concat([Buffer.from('514649fb','hex'), Buffer.alloc(60)]))
+// Cross multiple write batches and leave a partial tail. Verify the actual
+// OPFS file, including both sides of each boundary and the final byte.
+const diskBytes = Buffer.alloc(2 * 1024 * 1024 + 47)
+diskBytes.writeUInt32BE(0x514649fb)
+for(let i=32;i<diskBytes.length;i++)diskBytes[i]=i%251
+const disk = gzipSync(diskBytes)
 const part = {path:'disk-000', bytes:disk.length, sha256:createHash('sha256').update(disk).digest('hex')}
 const layer = gzipSync('sample workspace')
 const workspace = {bytes:layer.length,sha256:createHash('sha256').update(layer).digest('hex')}
-let downloads = 0, layers = 0, desktop = 4
+let downloads = 0, layers = 0, desktop = 5
 const transfer=Promise.withResolvers()
 const sdk = `
 export const opfs = path => path
@@ -81,7 +86,7 @@ try {
   assert.equal(await page.locator('#status').textContent(),'Downloading Linux')
   assert.match(await page.locator('#amount').textContent(),/^4\d%$|^50%$/)
   assert.match(await page.locator('#intro').textContent(),/Welcome to OrbitOS/)
-  assert.equal(await page.locator('#detail').textContent(),`${Math.floor(disk.length/2)} bytes of ${disk.length} bytes`)
+  assert.equal(await page.locator('#detail').textContent(),`${Math.round(Math.floor(disk.length/2)/1024)} KiB of ${Math.round(disk.length/1024)} KiB`)
   if(proof)await page.screenshot({path:join(proof,'download.png')})
   transfer.resolve()
   await graph.last().waitFor()
@@ -101,8 +106,15 @@ try {
   }
   const record = () => page.evaluate(()=>JSON.parse(localStorage.getItem('orbitos.pages.v1')))
   const first = await page.evaluate(()=>window.fixture.uuid)
-  assert.equal((await record()).desktop,4)
+  assert.equal((await record()).desktop,5)
   assert.equal((await record()).hostfs,true)
+  const hash = await page.evaluate(async()=>{
+    const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(directory)
+    const file = await (await dir.getFileHandle('base.qcow2')).getFile()
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())))
+  })
+  assert.deepEqual(hash,[...createHash('sha256').update(diskBytes).digest()])
   const installed = () => page.evaluate(async () => {
     const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(directory)
@@ -298,7 +310,7 @@ try {
     return saved
   }
   const {other,...updated} = await switchDesktop()
-  assert.equal(updated.desktop,4)
+  assert.equal(updated.desktop,5)
   assert.notEqual(updated.uuid,first)
   assert.notEqual(updated.directory,old.directory)
   assert.deepEqual(other,old)
@@ -331,17 +343,17 @@ try {
   await page.locator('#error').waitFor()
   assert.deepEqual(await record(),pair)
   assert.equal(await installed(),'saved v2 work')
-  desktop = 4
-  const {other:preserved,...v4} = await switchDesktop()
-  assert.equal(v4.desktop,4)
+  desktop = 5
+  const {other:preserved,...v5} = await switchDesktop()
+  assert.equal(v5.desktop,5)
   assert.deepEqual(preserved,pair)
-  assert.equal(new Set([v4.directory,v2.directory,old.directory]).size,3)
+  assert.equal(new Set([v5.directory,v2.directory,old.directory]).size,3)
   assert.equal(await installed(),'sample workspace')
   assert.equal((await switchDesktop(1)).uuid,old.uuid)
   assert.equal(await installed(),'saved legacy work')
   assert.equal((await switchDesktop(2)).uuid,v2.uuid)
   assert.equal(await installed(),'saved v2 work')
-  assert.deepEqual(await switchDesktop(4),{...v4,other:pair})
+  assert.deepEqual(await switchDesktop(5),{...v5,other:pair})
   assert.deepEqual([downloads,layers],[3,3])
   if (proof) await page.screenshot({path:join(proof,'three-desktops.png')})
   await page.locator('#storage[open] #remove').waitFor()
@@ -353,11 +365,11 @@ try {
     const root = await navigator.storage.getDirectory()
     try { await root.getDirectoryHandle(directory); return false }
     catch (error) { return error.name==='NotFoundError' }
-  },v4.directory),true)
+  },v5.directory),true)
   assert.equal((await switchDesktop(1)).uuid,old.uuid)
   assert.equal(await installed(),'saved legacy work')
   assert.deepEqual(errors,[])
-  console.log('PASS opt-in v4 upgrade, switching among three disks and retaining both old desktops on deletion')
+  console.log('PASS opt-in v5 upgrade, switching among three disks and retaining both old desktops on deletion')
 } finally {
   await browser?.close()
   server.closeAllConnections()

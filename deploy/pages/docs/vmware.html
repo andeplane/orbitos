@@ -1,0 +1,95 @@
+<h1>Run OrbitOS in VMware</h1>
+<p>Use this edition when you want a persistent Debian 13 machine with its own kernel, a local account with sudo access and a graphical desktop. The machine boots from its virtual disk. A small setup CD supplies OrbitOS, and the guest downloads Xfce, Firefox ESR, Geany and the development tools during its first boot.</p>
+<p><strong>Compatibility note.</strong> The project tested both CPU architectures under QEMU and booted the packaged ARM64 disk with Apple hardware acceleration. VMware Fusion and Workstation have yet to be tested directly. See <a href="#checks">the verification scope</a> before choosing this path for important work.</p>
+
+<h2 id="requirements">Choose the guest architecture</h2>
+<ul>
+  <li><strong>Apple Silicon Mac</strong> — build <code>arm64</code> and open the package in VMware Fusion.</li>
+  <li><strong>Intel Mac</strong> — build <code>amd64</code> and open the package in Fusion.</li>
+  <li><strong>Intel or AMD x86-64 PC</strong> — use <code>amd64</code> and open <code>Orbit.vmx</code> in VMware Workstation. The supplied build tools run on macOS or Linux. For a Windows host, prepare the matching bundle on a supported build machine and transfer the complete package.</li>
+</ul>
+<p>The generated configuration uses VMware virtual hardware version 20, EFI, two virtual CPUs, 4 GiB of guest RAM, a 40 GiB sparse virtual disk and a VMXNET3 network adapter. Choose a local volume that supports sparse files and leave space for disk growth. The host needs memory for its own applications as well as the guest.</p>
+<p>For a lighter setup, try the <a href="../browser/">browser VM</a> or <a href="../docker/">Docker desktop</a>. If you already have a trusted VMware bundle, skip to <a href="#open">opening it</a>.</p>
+
+<h2 id="build">Build a fresh desktop</h2>
+<p>Use Python 3.9 or later with HTTPS support and an internet connection. The builder uses <code>hdiutil</code> on macOS or <code>xorriso</code> on Linux to create the CD. On a Debian or Ubuntu build host, install the prerequisites with the following commands.</p>
+<pre><code>sudo apt update
+sudo apt install python3 ca-certificates git xorriso</code></pre>
+<p>If you already have the source, open a terminal at its root. Otherwise, get a copy with Git.</p>
+<pre><code>git clone https://github.com/andeplane/orbitos.git
+cd orbitos</code></pre>
+<p>The repository includes the compiled desktop. If you edited the React or CSS source, rebuild it with Node.js 22 or newer before creating the VM.</p>
+<pre><code>npm ci
+npm run build</code></pre>
+
+<h3>From Finder on macOS</h3>
+<p>Open <a href="https://github.com/andeplane/orbitos/blob/main/deploy/full/Build%20OrbitOS%20Desktop.command"><code>deploy/full/Build OrbitOS Desktop.command</code></a> from your local copy. It detects the Mac’s CPU and creates a fresh folder beside the repository. It opens the package in Fusion when it finds the app in an Applications folder. Otherwise it reveals the package in Finder.</p>
+
+<h3>From a terminal on macOS or Linux</h3>
+<p>Run just one build command for the machine that will run the guest. For Apple Silicon, use the Arm build.</p>
+<pre><code>python3 -B deploy/full/build.py --arch arm64 ../virtual-machines</code></pre>
+<p>For Intel or AMD hardware, use the x86-64 build.</p>
+<pre><code>python3 -B deploy/full/build.py --arch amd64 ../virtual-machines</code></pre>
+<p>The <a href="https://github.com/andeplane/orbitos/blob/main/deploy/full/build.py">desktop builder</a> checks Debian’s download against its SHA-512 list and creates <code>OrbitOS-Desktop-arm64.vmwarevm</code> or <code>OrbitOS-Desktop-amd64.vmwarevm</code>. Use an output directory outside the repository. The builder refuses to overwrite an existing bundle. To choose another disk size, add <code>--disk-gib 64</code> before the output directory. Valid sizes range from 20 to 256 GiB.</p>
+<p>Use <code>deploy/full/build.py</code> for the graphical desktop. The separate <code>deploy/vmware.py</code> entry point builds a web appliance.</p>
+
+<h2 id="open">Open the complete bundle</h2>
+<p>If you built the VM yourself, open the generated package directly. If you received a compressed archive, copy it and its matching checksum file to a fresh local folder. Verify the checksum before extracting. For example, with the ARM64 revision 2 archive on macOS, run the first command and continue only if it reports <code>OK</code>.</p>
+<pre><code>shasum -a 256 -c OrbitOS-Desktop-arm64-r2.vmwarevm.tar.gz.sha256</code></pre>
+<pre><code>tar -xzf OrbitOS-Desktop-arm64-r2.vmwarevm.tar.gz</code></pre>
+<p>In Fusion, double-click the extracted <code>.vmwarevm</code> package in Finder. In Workstation, open <code>Orbit.vmx</code> inside that folder. For a fresh copy, choose <strong>I copied it</strong> if prompted. Keep the configuration, <code>seed.iso</code> and every VMDK file together. A local build uses both <code>Orbit.vmdk</code> and <code>Orbit-flat.vmdk</code>. A packaged archive can contain a single growable VMDK.</p>
+
+<h2 id="boot">Complete the first boot</h2>
+<ol>
+  <li>Check that the virtual network adapter is connected to <strong>NAT with DHCP</strong>. Connect <code>seed.iso</code> as the virtual CD at power-on and boot the VM from its disk. Debian reads the CD through cloud-init.</li>
+  <li>Click inside the VM console. At the password prompt, choose a local password for <code>orbit</code> and type it again. The initial layout is US and the console hides what you type. There is no preset password.</li>
+  <li>Leave the VM running while the <a href="https://github.com/andeplane/orbitos/blob/main/deploy/full/setup">setup service</a> downloads Debian packages. The guest needs direct internet access through its virtual adapter. The browser connector is unnecessary.</li>
+  <li>At the graphical login, type <code>orbit</code> and the password you chose. Select Xfce if asked. Firefox opens OrbitOS after login. Choose <strong>Skip all</strong> in Welcome if you want to use the sample data.</li>
+  <li>Once setup succeeds, you may disconnect the setup CD. Keep the ISO with the bundle for reference.</li>
+</ol>
+
+<h2 id="check">Verify the desktop from Linux</h2>
+<p>Open <strong>Xfce Terminal</strong> inside the VM as <code>orbit</code>.</p>
+<pre><code>uname -m
+orbit desktop.platform
+orbit desktop.apps
+orbit desktop.launch '{"app":"geany"}'</code></pre>
+<p>Expect <code>aarch64</code> for the Arm build or <code>x86_64</code> for the Intel and AMD build. The platform response should report <code>"backend":"native"</code>. Geany should open in its own window.</p>
+<p>Keep Firefox open. On the current desktop or ARM64 revision 2, try changing the visible <strong>Sky readings</strong> chart from the terminal.</p>
+<pre><code>orbit ui.open '{"id":"survey"}'
+orbit ui.table '{"id":"sky","mode":"table"}'
+orbit ui.state</code></pre>
+<p><strong>Aurora field notes</strong> should display a table. Switch back to the chart when you are done.</p>
+<pre><code>orbit ui.table '{"id":"sky","mode":"chart"}'</code></pre>
+<p>The desktop and local agents use the same commands. See <a href="../agents/">the agent guide</a> for working with objects and tasks.</p>
+
+<h2 id="apps">Install tools in the guest</h2>
+<p>The <code>orbit</code> account can install Debian packages with sudo. Geany, Git, Python, Node.js and npm are included. Check the optional coding tools before installing any of them.</p>
+<pre><code>orbit-install status</code></pre>
+<p>For example, run <code>orbit-install codex</code> to install Codex CLI for the current user. <code>orbit-install claude</code> installs Claude Code. The VS Code and Cursor installers use sudo for system-wide changes. Review each request and sign in only through the tool you chose. The <a href="https://github.com/andeplane/orbitos/blob/main/APPS.md">application guide</a> explains the installation scope.</p>
+<p>The builder leaves host shares and inbound port forwarding unconfigured. The first-boot script disables SSH. Commands run in the guest with the Linux user’s access to its files and network.</p>
+
+<h2 id="save">Shut down and protect your work</h2>
+<p>The VM disk holds the installed software, account settings and files. Orbit objects live in <code>~/.local/share/orbitos/workspace.json</code>. The project directory is <code>~/Orbit</code>. Use <strong>System → Export JSON</strong> for a portable workspace snapshot. Copy the downloaded JSON and any project files you need to a separate location before replacing the VM.</p>
+<p>Save your work and use Xfce’s <strong>Shut Down</strong> action, or run the following command in the guest.</p>
+<pre><code>sudo systemctl poweroff</code></pre>
+<p>Wait for the VM to power off before copying its whole package. Keep backups private if you signed in to any tools. To continue, open the same VM again. Building a new package or swapping the seed CD does not upgrade an installed guest.</p>
+
+<h2 id="help">Troubleshoot the first boot</h2>
+<h3>The builder stops before creating a VM</h3>
+<p>Check the output path, available disk space and ISO tool. For an existing bundle, choose a new output directory. If Debian’s archive checksum differs from its published list, wait for the mirror to finish updating and retry with verification enabled.</p>
+<h3>There is no password prompt</h3>
+<p>Check that the guest architecture matches the host CPU, EFI is enabled and the VM has its disk and setup CD connected. A fresh guest needs the <code>CIDATA</code> volume on <code>seed.iso</code>. An installed guest normally goes straight to graphical login.</p>
+<h3>Package installation keeps retrying</h3>
+<p>Check NAT, DHCP and the host’s internet connection. The service retries a failed run after 15 seconds. Once you have set the password, send <strong>Ctrl+Alt+F2</strong> to the guest, sign in as <code>orbit</code> and inspect the setup logs.</p>
+<pre><code>ip route
+getent hosts deb.debian.org
+sudo journalctl -u orbit-setup.service -b --no-pager -n 60
+sudo tail -n 60 /var/log/orbit-setup.log</code></pre>
+<p>A successful setup creates <code>/var/lib/orbit-setup/ready</code> and disables the setup service.</p>
+<h3>Firefox closed or the desktop link expired</h3>
+<p>In Xfce Terminal, run <code>orbit desktop.open</code> to request a fresh session. If the native service is stopped, run <code>orbit-desktop</code> and leave that process running. UI commands require a paired OrbitOS window. Older archives can have a smaller command set. Check <code>orbit system.describe</code> to see what is available.</p>
+
+<h2 id="checks">What was tested</h2>
+<p>In QEMU, both AMD64 and ARM64 guests reached password setup, downloaded packages over NAT and started Xfce, Firefox and the native service. The packaged ARM64 revision 2 test also switched a chart to a table and opened Geany. Those results verify the guest software and disk format. Direct behavior in Fusion and Workstation remains unverified.</p>
+<p>See the <a href="https://github.com/andeplane/orbitos/blob/main/VERIFICATION.md">verification record</a>, <a href="https://github.com/andeplane/orbitos/blob/main/FULL-OS.md">packaging instructions</a> and <a href="https://github.com/andeplane/orbitos/blob/main/tests/full-boot.py">QEMU test script</a>. For the other editions, return to <a href="../start/">getting started</a>.</p>

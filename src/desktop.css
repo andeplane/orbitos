@@ -154,4 +154,11 @@ button.primary:hover:not(:disabled){background:#4832b3}
  .page footer{flex-wrap:wrap}
 }
 @media(max-width:450px){#bar time{font-size:11px}#bar button[aria-label="Search commands"]{display:none}#bar .kernel{font-size:11px}#bar .brand{gap:4px}.kernel i{width:6px;height:6px}.actions{gap:0}}
+
+/* The host supplies the fullscreen control in the last 40 pixels. Keep
+   translucent surfaces inexpensive in the software-rendered Linux guest. */
+.browser-vm #bar{padding-right:48px;background:#1f1e40;backdrop-filter:none}
+.browser-vm #window{background:#f6f5fffa;backdrop-filter:none}
+.browser-vm #dock{background:#403c60dc;backdrop-filter:none}
+.browser-vm #panel::backdrop{background:#19173166;backdrop-filter:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

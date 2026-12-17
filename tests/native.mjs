@@ -274,10 +274,25 @@ async function test() {
   const apps = JSON.parse(execFileSync(tool,['desktop.apps'],options))
   assert.ok(apps.some(app => app.app === 'geany'))
   for (const name of ['codex','claude','vscode','cursor']) {
-    assert.ok(apps.some(app => app.app === name && app.installable))
+    assert.ok(apps.some(app => app.app === name && app.installable && app.launchable))
   }
   const names = cli('system.describe').map(c => c.name)
-  for (const name of ['desktop.launch','desktop.install','linux.run','object.list','task.run']) assert.ok(names.includes(name))
+  for (const name of ['desktop.launch','desktop.install','desktop.installAll','desktop.installStatus',
+                      'linux.run','object.list','task.run']) assert.ok(names.includes(name))
+  assert.equal(cli('system.describe',{name:'desktop.installStatus'}).mutates,false)
+  assert.equal(cli('system.describe',{name:'desktop.installAll'}).mutates,true)
+  const idle = {running:false,items:[]}
+  assert.deepEqual(cli('desktop.installStatus'),idle)
+  for(const args of [{apps:''},{apps:'claude,'},{apps:'codex,codex'},{apps:'vscode,unknown'},
+                     {apps:'codex;echo bad'},{apps:['cursor']},{apps:'claude',url:'https://example.invalid'}]){
+    const request = spawnSync(tool,['desktop.installAll',JSON.stringify(args)],options)
+    assert.equal(request.status,1)
+    assert.equal(request.stdout,'')
+  }
+  for(const app of ['all','terminal','--help','codex;echo bad','../../bin/claude']){
+    assert.equal(spawnSync(tool,['desktop.install',JSON.stringify({app})],options).status,1)
+  }
+  assert.deepEqual(cli('desktop.installStatus'),idle)
   const bad = spawnSync(tool, ['object.list','[]'],options)
   assert.equal(bad.status,2)
   assert.equal(bad.stdout,'')

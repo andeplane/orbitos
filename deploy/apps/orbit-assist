@@ -30,8 +30,8 @@ def main():
         os.execvp(argv[0], argv)
 
     if Path("/etc/orbitos-demo").exists():
-        print("This offline demo cannot install or connect to coding assistants.")
-        print("Use OrbitOS Desktop with internet access for Codex or Claude Code.")
+        print("Use a private OrbitOS VM to launch or sign in to coding assistants.")
+        print("The public demo can install tools from System when connected.")
         input("Press Enter to close.")
         return
 

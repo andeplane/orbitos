@@ -1,57 +1,85 @@
 #!/bin/sh
-# Networked smoke test. Only the installer enters this disposable container.
+# Networked smoke test. Debian desktop libraries, no sudo, browser or credentials.
 set -eu
 cd "$(dirname "$0")/.."
-docker run --rm -i --tmpfs /home:rw,exec,size=3g --tmpfs /tmp:rw,exec,size=1g \
-    --mount "type=bind,src=$PWD/deploy/apps/orbit-install,dst=/usr/local/bin/orbit-install,readonly" \
+docker run --rm -i --security-opt no-new-privileges --tmpfs /home:rw,exec,size=3g \
+    --mount "type=bind,src=$PWD/deploy/apps,dst=/source,readonly" \
+    --mount "type=bind,src=$PWD/tools,dst=/opt/orbit/tools,readonly" \
+    --mount "type=bind,src=$PWD/web,dst=/opt/orbit/web,readonly" \
     debian:trixie-slim sh -eu <<'TEST'
 export DEBIAN_FRONTEND=noninteractive
-dpkg --print-architecture
-if orbit-install codex; then echo 'Installer accepted root' >&2; exit 1; fi
 apt-get update -qq
-apt-get install -y --no-install-recommends curl ca-certificates sudo nodejs npm git gpg shellcheck >/dev/null
-shellcheck /usr/local/bin/orbit-install
-node --version
-npm --version
+apt-get install -y --no-install-recommends curl ca-certificates python3 nodejs procps desktop-file-utils \
+    libgtk-3-0t64 libcups2t64 libasound2t64 libnspr4 libgbm1 libxkbfile1 libx11-xcb1 \
+    libnotify4 libxshmfence1 libvulkan1 xdg-utils >/dev/null
+install -m 755 /source/orbit-install /source/orbit /usr/local/bin/
+if orbit-install codex; then echo 'Installer accepted root' >&2; exit 1; fi
 useradd --create-home --shell /bin/bash tester
-# Allow only the editor installation command in this short-lived test container.
-echo 'tester ALL=(root) NOPASSWD: /usr/bin/apt-get --no-remove install /tmp/orbit-install.*/*.deb' >/etc/sudoers.d/orbit-test
-chmod 0440 /etc/sudoers.d/orbit-test
-printf 'APT::Install-Recommends "false";\n' >/etc/apt/apt.conf.d/99orbit-test
-echo 'code code/add-microsoft-repo boolean false' | debconf-set-selections
+touch /etc/orbitos-demo
 cd /home/tester
 runuser -u tester -- sh -eu <<'USER'
 export PATH="$HOME/.local/bin:$PATH"
 orbit-install status
 if orbit-install invalid 2>/dev/null; then exit 1; fi
-orbit-install codex
-orbit-install claude
-test "$(command -v codex)" = "$HOME/.local/bin/codex"
-test "$(command -v claude)" = "$HOME/.local/bin/claude"
-for editor in vscode cursor; do
-    printf 'y\n' | orbit-install "$editor" >/tmp/install.log || { tail -n 60 /tmp/install.log; exit 1; }
-    tail -n 4 /tmp/install.log
-done
+python3 - <<'PY'
+from pathlib import Path
+import runpy
+helper = runpy.run_path("/usr/local/bin/orbit-install")
+try:
+    helper["verify"](Path("/etc/os-release"), "0"*64)
+except SystemExit as error:
+    assert "checksum" in str(error)
+else:
+    raise AssertionError("Installer accepted an unverified package")
+PY
+node /opt/orbit/tools/native.mjs --no-open &
+daemon=$!
+trap 'kill "$daemon" 2>/dev/null || true' EXIT
+node --input-type=module <<'JS'
+import {execFileSync} from 'node:child_process'
+import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
+import {setTimeout as wait} from 'node:timers/promises'
+const run = (command,args={})=>JSON.parse(execFileSync('orbit',[command,JSON.stringify(args)],{encoding:'utf8'}))
+for(let i=0;i<100&&!existsSync(process.env.HOME+'/.local/state/orbitos/control.sock');i++)await wait(100)
+assert.equal(run('desktop.platform').demo,true)
+const tools=run('desktop.apps').filter(app=>app.installable)
+assert.equal(tools.length,4)
+for(const tool of tools)assert.equal(tool.installed,false)
+let batch=run('desktop.installAll')
+assert.equal(batch.running,true)
+assert.throws(()=>run('desktop.install',{app:'codex'}))
+let previous=''
+for(let i=0;i<1800&&batch.running;i++){
+  const status=JSON.stringify(batch)
+  if(status!==previous)console.log(status)
+  previous=status
+  await wait(1000)
+  batch=run('desktop.installStatus')
+}
+console.log(batch)
+assert.equal(batch.running,false)
+assert.equal(batch.items.length,4)
+assert.ok(batch.items.every(item=>item.status==='installed'))
+for(const tool of run('desktop.apps').filter(app=>app.installable)){
+  assert.equal(tool.installed,true)
+  if(['codex','claude'].includes(tool.app)){
+    assert.equal(tool.launchable,false)
+    assert.throws(()=>run('desktop.launch',{app:tool.app}))
+  }
+}
+assert.deepEqual(run('desktop.installAll',{apps:'codex,cursor'}),{running:false,items:[
+  {app:'codex',status:'installed'},{app:'cursor',status:'installed'}]})
+JS
 orbit-install status
-failed=0
-for app in code cursor; do
-    dpkg-query -W "$app"
-    # The desktop file can have a reverse-DNS name such as com.microsoft.VSCode.
-    launcher=$(dpkg-query -L "$app" | awk '
-        /^\/usr\/share\/applications\/.*\.desktop$/ && tolower($0) !~ /url.*handler/ { print; exit }
-    ')
-    printf 'Desktop file for %s is %s\n' "$app" "$launcher"
-    if ! grep -q "^Exec=.*$app" "$launcher"; then
-        echo "Missing desktop launcher for $app" >&2
-        failed=1
-    fi
-    if ! timeout 30s "$app" --version; then
-        echo "Version check failed for $app" >&2
-        ldd "/usr/share/$app/$app" | grep 'not found' || :
-        failed=1
-    fi
+for app in codex claude code cursor; do
+    test "$(command -v "$app")" = "$HOME/.local/bin/$app"
+    timeout 60s "$app" --version
 done
-test "$failed" -eq 0
-test -z "$(find /tmp -maxdepth 1 -name 'orbit-install.*' -print)"
+for editor in code cursor; do
+    desktop-file-validate "$HOME/.local/share/applications/orbitos-$editor.desktop"
+    if dpkg-query -W "$editor" 2>/dev/null; then exit 1; fi
+done
+test -z "$(find "$HOME/.local/lib/orbit-tools" -maxdepth 1 -name 'tmp*' -print)"
 USER
 TEST

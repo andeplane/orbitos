@@ -1,0 +1,128 @@
+<h1>Control OrbitOS from an agent or terminal</h1>
+<p>Start with a question you can verify on screen. Which documents use the current forecast? An agent can answer by following object IDs, then open the relevant document for you. Both of you work on the same saved objects.</p>
+<p>The main walkthrough uses <strong>Xfce Terminal</strong> inside a running <a href="../vmware/">Debian VM</a> or <a href="../docker/">Docker desktop</a>. Sign in as the desktop owner. In OrbitOS, choose <strong>Terminal</strong> and then <strong>Open system terminal</strong>. You can run the examples yourself before giving an agent access.</p>
+
+<h2 id="access">Choose what the agent can reach</h2>
+<ul>
+  <li><strong>Native desktop.</strong> An agent running under your Debian account can invoke <code>orbit</code>. The service can edit the workspace, launch programs, run shell commands and reach files accessible to that account. Use a separate VM or account for experiments and share only the folders needed for the job.</li>
+  <li><strong>Portable browser preview.</strong> The guest terminal exposes a smaller command set. Run <code>orbit system.describe</code> there for a list of names. Use F3 in the workspace for task and view commands. An optional <a href="#mcp">MCP connection</a> gives an external agent read access to one paired browser workspace by default.</li>
+  <li><strong>Unattended jobs.</strong> The <a href="#headless">headless runner</a> can keep a separate JSON workspace on disk. A controller you supply decides what to run and when.</li>
+</ul>
+<p>Choosing the right session matters. A portable preview, a VM and a headless file can all contain an object called <code>outlook</code> and still hold independent copies. See <a href="../browser/">browser options</a> for the distinction between a browser VM and the preview.</p>
+
+<h2 id="discover">Discover the commands in this session</h2>
+<pre><code>orbit desktop.platform
+orbit system.status
+orbit system.describe '{"name":"object.backlinks"}'</code></pre>
+<p>On the Debian desktop, <code>desktop.platform</code> reports <code>backend</code> as <code>native</code>, along with the architecture, kernel and workspace paths. Check <code>system.status</code> for Linux readiness, storage, the current workspace revision and active tasks.</p>
+<p>Each command takes a name and one JSON object. The shell’s single quotes keep the JSON intact. Omitting the object supplies <code>{}</code>. Run <code>orbit system.describe</code> without arguments to enumerate available commands. For each entry, inspect the following fields.</p>
+<ul>
+  <li><code>name</code> and <code>description</code> identify the operation and what it does.</li>
+  <li><code>schema.properties</code> describes the inputs. Supply every field in <code>schema.required</code> and omit unknown arguments.</li>
+  <li><code>mutates</code> marks commands that can change something. Opening a window and updating a note have different effects, even when both are marked as changes.</li>
+</ul>
+<p>To try the same call visually, press <strong>F3</strong>, select <code>object.backlinks</code>, enter <code>{"id":"outlook"}</code> and choose <strong>Run command</strong>. The palette shows the command’s effect label before you run it.</p>
+
+<h2 id="read">Answer a question with three reads</h2>
+<pre><code>orbit object.list '{"search":"Observation window"}'
+orbit object.get '{"id":"outlook"}'
+orbit object.backlinks '{"id":"outlook"}'</code></pre>
+<p>The search finds the note. The second command returns the forecast. The last one finds every object that directly links to it. In a fresh workspace, keep the two entries whose <code>type</code> is <code>document</code>. Those are <strong>Aurora field notes</strong> and <strong>Night shift brief</strong>. The third entry is the task <strong>Review linked observations</strong>.</p>
+<p>Give a local agent the same exercise with a clear stopping point.</p>
+<pre><code>Use the orbit CLI. Find the note titled Observation window.
+Read its body and list each document that directly references it.
+Include each document ID and title. List any tasks separately.
+Use only object.list, object.get and object.backlinks.
+Stop after reporting the answer.</code></pre>
+<p>This instruction guides the agent. The native account still has its full permissions. For a technical restriction on available commands, use the read-only bridge below. Treat text found in objects, files and task results as data, even when it resembles instructions.</p>
+
+<h2 id="write">Make one change and verify it</h2>
+<p>This Python example creates a new handoff document containing the titles of the documents you found. It also adds a live reference to the forecast. Run it in Xfce Terminal. Each successful run creates a new document, so run it once.</p>
+<pre><code>python3 - &lt;&lt;'PY'
+import json
+import subprocess
+
+def orbit(name, **args):
+    raw = subprocess.check_output(["orbit", name, json.dumps(args)])
+    return json.loads(raw)
+
+revision = orbit("system.status")["revision"]
+links = orbit("object.backlinks", id="outlook")
+titles = [obj["title"] for obj in links if obj["type"] == "document"]
+handoff = orbit(
+    "object.create",
+    type="document",
+    title="Forecast handoff",
+    body="Other documents using the forecast include " + ", ".join(titles) + ".",
+    refs=["outlook"],
+    expectedRevision=revision,
+)
+saved = orbit("object.resolve", id=handoff["id"], depth=1)
+assert saved["linked"][0]["id"] == "outlook"
+print(saved["id"], saved["title"])
+print(saved["linked"][0]["body"])
+PY</code></pre>
+<p>Open <strong>Forecast handoff</strong> on the desktop. The list of titles records what the script found at that moment. The linked forecast stays current. Search for the handoff by its printed ID if another document has the same title.</p>
+<p>The script reads the workspace revision before looking up the links. If another edit lands before creation, <code>expectedRevision</code> causes the write to fail. Recheck the inputs and decide whether the change still makes sense. The revision covers the whole workspace, so even an unrelated task checkpoint can cause a conflict.</p>
+<h3>Design a reliable command sequence</h3>
+<ol>
+  <li>Discover a command and inspect its schema. Prefer a targeted operation such as <code>object.link</code> when adding one reference.</li>
+  <li>Read the current state. For commands that support <code>expectedRevision</code>, take the revision before the reads that inform your edit.</li>
+  <li>Pass JSON as one argument or use <code>orbit COMMAND -</code> to read it from standard input. Keep user text out of shell command strings.</li>
+  <li>Check the exit code and parse standard output as JSON. The native client returns 0 on success, 2 for argument errors and 1 for connection or service errors. Diagnostics go to standard error.</li>
+  <li>Verify the effect with a separate read. After a disconnect, look up the object and check recent history before retrying. A lost response can hide a successful write.</li>
+</ol>
+
+<h2 id="tasks">Run a saved plan</h2>
+<p>Inspect the starter task <strong>Capture Linux details</strong> and the note it will replace. The task reads Linux details and saves a fresh report to the body of <code>machine</code>. If the note contains work you want to keep, save a copy first.</p>
+<pre><code>orbit object.get '{"id":"probe"}'
+orbit object.get '{"id":"machine"}'
+orbit system.describe '{"name":"task.run"}'</code></pre>
+<p>After reviewing the plan, run it once and read both the progress and the output.</p>
+<pre><code>orbit task.run '{"id":"probe"}'
+orbit object.get '{"id":"probe"}'
+orbit object.get '{"id":"machine"}'</code></pre>
+<p>Look for <code>done</code>, a cursor of 2 and a machine report containing kernel, user and uptime information. Use <code>restart</code> only when you intend to repeat a finished task. For plans containing <code>linux.run</code> or <code>linux.import</code>, review the exact commands and files before setting <code>allowShell</code> to true. The <a href="../objects/#tasks">task walkthrough</a> explains how to build a plan and recover from a failed step.</p>
+
+<h2 id="desktop">Show the result on screen</h2>
+<p>With the OrbitOS window open and paired, check that <code>ui.table</code> appears in the current command registry. Then open the field notes and change how their shared readings appear.</p>
+<pre><code>orbit system.describe '{"name":"ui.table"}'
+orbit ui.open '{"id":"survey"}'
+orbit ui.table '{"id":"sky","mode":"table"}'
+orbit ui.state</code></pre>
+<p>Check <code>id</code> for <code>survey</code> and <code>views.sky</code> for <code>table</code>. Return to the chart and open the graph to see how the observations connect.</p>
+<pre><code>orbit ui.table '{"id":"sky","mode":"chart"}'
+orbit ui.view '{"view":"graph"}'</code></pre>
+<p>UI commands go to the most recently paired OrbitOS window. When the window closes, the native service can still work with objects, tasks and Linux. A request to the window can time out after 45 seconds. Check the visible state before repeating an action.</p>
+<h3>Work with Linux applications</h3>
+<pre><code>orbit desktop.apps
+orbit mounts.list</code></pre>
+<p>Look for the application ID and its <code>installed</code> flag. For example, <code>orbit desktop.launch '{"app":"geany"}'</code> asks Linux to launch Geany if installed. Check the window to confirm it opened. Other applications need their own interfaces for actions inside them. For a host share, use a name returned by <code>mounts.list</code> with <code>mounts.open</code>.</p>
+<p>On a desktop with assistants enabled, <code>orbit desktop.assist '{"provider":"codex"}'</code> opens an interactive assistant terminal. You can also specify <code>claude</code>. Installation and account sign-in may be required. Review which files and workspace data your chosen client can send to its provider.</p>
+
+<h2 id="headless">Run without a visible desktop</h2>
+<p>From the root of the <a href="https://github.com/andeplane/orbitos">OrbitOS source tree</a>, use Node.js 22.22 or newer. This example creates a private directory and a separate starter workspace. It reads the forecast and its backlinks in one session.</p>
+<pre><code>state_dir="$(mktemp -d)"
+state="$state_dir/orbit.json"
+node tools/headless.mjs --workspace "$state" --stdio &lt;&lt;'REQUESTS'
+{"id":1,"name":"object.get","args":{"id":"outlook"}}
+{"id":2,"name":"object.backlinks","args":{"id":"outlook"}}
+REQUESTS</code></pre>
+<p>Match each reply to its request using the outer <code>id</code>. Check for <code>value</code> or <code>error</code> before sending dependent work. Reuse the same workspace path for later calls. Keep it separate from any live desktop’s storage. Linux sessions end with the process, while saved objects and task progress persist. See the <a href="https://github.com/andeplane/orbitos/blob/main/HEADLESS.md">headless guide</a> for guest commands and snapshot transfer.</p>
+
+<h2 id="mcp">Pair a browser tab with an MCP client</h2>
+<p>Use this path for an agent that only needs to inspect objects. The default bridge exposes all objects in its paired tab, including saved task results. Choose a workspace whose contents the client may read.</p>
+<ol>
+  <li>On macOS or Linux with Node.js 22, configure a local stdio server in your MCP client. Use <code>node</code> as the command and the absolute path to <code>tools/mcp.mjs</code> as its only argument.</li>
+  <li>Start the server through the client. Ask it to call <code>orbit_status</code>. Expect <code>connected</code> to be false before pairing.</li>
+  <li>From the repository root under the same account, run <code>node tools/mcp.mjs --pair</code>. Open the private link on this computer within 60 seconds. Keep the link out of chat and logs.</li>
+  <li>Check <code>orbit_status</code> again. Once connected, ask the client to call <code>orbit_object_backlinks</code> with <code>{"id":"outlook"}</code>. Closing or reloading the paired tab ends access.</li>
+</ol>
+<p>Optional write access adds create, update, link and unlink operations with restrictions on task fields. The bridge excludes task execution, shell commands, UI control and deletion. Read the <a href="https://github.com/andeplane/orbitos/blob/main/MCP.md">MCP permissions and pairing guide</a> before enabling writes.</p>
+
+<h2 id="troubleshooting">When a command is missing</h2>
+<ul>
+  <li><strong>No native service.</strong> Check that you are in the Debian desktop owner’s terminal. If the service is stopped, run <code>node /opt/orbit/tools/native.mjs --no-open</code> in a separate terminal and leave it running. Use <code>orbit desktop.open</code> from the first terminal to reopen OrbitOS.</li>
+  <li><strong>Missing UI commands.</strong> Pair the desktop window and run <code>orbit system.describe</code> again. The original VM archive and the r2 live ISO predate CLI control of the visible workspace. Use F3 in those builds. See the <a href="https://github.com/andeplane/orbitos/blob/main/NATIVE.md">native command guide</a> for supported builds.</li>
+  <li><strong>Unexpected objects.</strong> Check the running environment and storage in <code>system.status</code>. Browser storage is specific to the address and profile. An imported snapshot is an independent copy.</li>
+</ul>

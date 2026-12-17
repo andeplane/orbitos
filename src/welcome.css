@@ -72,6 +72,30 @@
 .welcome-examples { margin-top: 11px; display: grid; gap: 2px; }
 .welcome-examples .symbol, .welcome-grid .symbol, .welcome-app .symbol { color: var(--accent); }
 .welcome .welcome-profile { color: var(--muted); }
+#panel:has(.welcome .app-list) { width: 608px; max-height: 90dvh; }
+.welcome:has(.app-list) { max-height: calc(90dvh - 4px); }
+.app-list { container: app-list / inline-size; }
+.app-list .rows { margin-top: 6px; }
+.app-list .rows p { margin: 5px 0; font-size: 13px; }
+.app-list .welcome-hint { font-size: 13px; color: #535569; margin-top: 12px; line-height: 1.45; }
+.app-list .welcome-feedback { margin: 7px 0; font-size: 13px; }
+.install-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 7px 0 10px;
+  font-size: 13px;
+  color: #535569;
+  font-variant-numeric: tabular-nums;
+}
+.install-status progress {
+  accent-color: var(--accent);
+  flex: 1;
+  min-width: 30px;
+  height: 8px;
+  width: 100%;
+}
+.install-status span:last-child { flex: none; }
 .welcome .welcome-goal {
   display: flex;
   align-items: flex-start;
@@ -90,7 +114,14 @@
 .welcome-summary { margin-top: 11px; justify-content: space-between; }
 .welcome h3 { font-size: 13px; letter-spacing: -.01em; }
 .welcome-app { gap: 13px; padding: 6px 0; border-top: 1px solid var(--line); }
-.welcome-app > div { flex: 1; display: grid; }
+.welcome-app > div { flex: 1; min-width: 0; display: grid; }
+.welcome-app div span.bad { color: #a43229; }
+.welcome-app[data-app=geany] .symbol { color: #15765c; }
+.welcome-app[data-app=claude] .symbol { color: #b3572d; }
+.welcome-app[data-app=vscode] .symbol { color: #1360ae; }
+.welcome-summary { margin-bottom: 5px; min-height: 32px; }
+.welcome-summary .install-all { color: #4232ac; background: #ece9ff; padding-inline: 12px; }
+.welcome-summary .install-all:not(:disabled):hover { background: #e0dbff; }
 .welcome-app button {
   min-width: 78px;
   background: var(--faint);
@@ -101,6 +132,13 @@
 .welcome-app button:not(:disabled):hover { background: #e1ddfc; }
 .welcome-app button:disabled { opacity: 1; color: #65677c; background: #f5f5f8; }
 .welcome .welcome-feedback { margin-top: 10px; font-size: 13px; }
+@media (min-width: 640px) and (max-height: 785px) {
+  #panel:has(.welcome .app-list) { max-height: 96dvh; }
+  .welcome:has(.app-list) { max-height: calc(96dvh - 4px); }
+  .welcome:has(.app-list) .welcome-content { padding-block: 15px; }
+  .welcome-app { padding-block: 5px; }
+  .welcome-goal { margin-block: 8px; }
+}
 .welcome footer {
   flex: none;
   gap: 7px;

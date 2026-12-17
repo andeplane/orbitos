@@ -2,6 +2,7 @@ import {desktopHandoff, setupPower, fullscreen, setupConnectorHelp, connectorSta
 import {fitGuestDisplay} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
+import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
 const uid = () => crypto.randomUUID()
@@ -11,9 +12,15 @@ const state = msg => $('state').textContent = msg
 const status = msg => $('status').textContent = msg
 let active = false, vm, manifest, ready = false
 let current = null
+const introduction = $('intro').textContent
 function check(record) {
   if (record && (!/^orbit-pages-[a-f0-9-]{36}$/.test(record.directory) ||
       record.arch !== 'amd64' || record.version !== 1)) throw Error('Unrecognized disk metadata. No disk was opened.')
+  if (record?.other) {
+    if (record.other.other || record.other.directory===record.directory)
+      throw Error('Invalid second disk. No disk was opened.')
+    check(record.other)
+  }
   return record
 }
 function progress(done,total,action='') {
@@ -35,6 +42,17 @@ function paint() {
   $('remove').disabled = active || !current
   $('idle').hidden = active
   $('intro').hidden = !active
+  const upgrade = current && current.desktop !== 2
+  $('intro').textContent = upgrade && !current.other
+    ? 'Your saved desktop has an update. After shutdown, choose “Try updated desktop” to keep both versions.'
+    : introduction
+  $('update').hidden = $('switch-hint').hidden = !upgrade && !current?.other
+  $('switch-desktop').textContent = current?.other
+    ? upgrade ? 'Switch to updated desktop' : 'Switch to previous desktop'
+    : 'Try updated desktop'
+  $('update-info').textContent = current?.other
+    ? 'Each desktop keeps its own files and apps. Switch back here after shutdown.'
+    : 'Get live network setup and app installs on a separate disk. Your current desktop and files stay here.'
   $('start').textContent = current ? 'Start OrbitOS' : 'Try again'
   $('usage').textContent = current
     ? 'This browser keeps your work. Export a backup before clearing site data. Backups include everything on your disk.'
@@ -49,7 +67,7 @@ function paint() {
 async function setup() {
   if (!navigator.serviceWorker || !navigator.storage?.getDirectory || !navigator.locks)
     throw Error('Use a current desktop Chrome browser with site storage enabled.')
-  await navigator.serviceWorker.register('./isolate.js', {scope:'./',updateViaCache:'none'})
+  await navigator.serviceWorker.register('./isolate.js', {scope:'./',type:'module',updateViaCache:'none'})
   await navigator.serviceWorker.ready
   if (!crossOriginIsolated || !window.SharedArrayBuffer) {
     if (sessionStorage.getItem(key+'.reload')) throw Error('Isolation is unavailable. Open this URL directly in a new Chrome tab and allow service workers.')
@@ -86,7 +104,8 @@ async function locked(fn) {
   const expected = current?.directory
   const preview = $('preview')
   const cycle = new AbortController()
-  if (fn === launch) {
+  let transferred = false
+  if (fn === launch || fn === switchDesktop) {
     // The preview is optional. Never make a boot wait on its assets or actions.
     import('./preview.js').then(({showPreview})=>{
       if (!cycle.signal.aborted && !$('configure').hidden) showPreview(preview)
@@ -96,6 +115,14 @@ async function locked(fn) {
     active = true
     paint()
     await navigator.locks.request(key, {ifAvailable:true}, async lock => {
+      if (!lock && fn===launch && pairing!==undefined && !sharing) {
+        status('Connecting to your open desktop…')
+        try {
+          await sendPairing(network)
+          transferred = true
+        } finally { connection = undefined }
+        return
+      }
       if (!lock) throw Error('OrbitOS is running in another tab. Save your work there, then press Ctrl+Alt+M and choose Shut down before reopening this link.')
       if (expected !== check(local())?.directory) throw Error('The selected disk changed. Reload before trying again.')
       await fn()
@@ -110,6 +137,11 @@ async function locked(fn) {
     $('machine').hidden = true
     document.body.classList.remove('running')
     paint()
+    if (transferred) {
+      $('idle').hidden = true
+      state('Connected')
+      status('Connected to your open OrbitOS desktop. Return to that tab. You can close this one.')
+    }
   }
 }
 async function download(output) {
@@ -154,10 +186,11 @@ async function download(output) {
   try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output) }
   finally { abort.abort() }
 }
-async function install() {
+async function install(previous) {
   const response = await fetch('./disk.json',{cache:'no-store'})
   manifest = response.ok && await response.json()
   if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
+  if (previous && (manifest.desktop!==2 || !manifest.workspace)) throw Error('The updated desktop could not be verified. Your saved disk is unchanged.')
   if (sharing && manifest.hostfs!==1) throw Error('This image has no folder support yet. Reopen the connector link after the site updates.')
   status('Downloading OrbitOS · '+size(manifest.bytes))
 
@@ -181,6 +214,8 @@ async function install() {
       await workspace(dir, manifest.workspace)
     }
     const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace,hostfs:manifest.hostfs===1}
+    if (manifest.desktop===2 && manifest.workspace) record.desktop = 2
+    if (previous) record.other = previous
     localStorage.setItem(key,JSON.stringify(record))
     return record
   } catch (error) {
@@ -236,6 +271,7 @@ async function launch() {
   }
   connectorStatus(net ? 'connecting' : 'off')
   const record = current || await install()
+  $('desktop-full').classList.toggle('legacy',record.desktop!==2)
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
   status('Starting your desktop…')
@@ -243,7 +279,7 @@ async function launch() {
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(record.directory)
   await dir.getFileHandle('base.qcow2')
   const guest = vm = await createMachine({
-    net, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
+    net:net ?? deferredNet, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
     assets, memoryMib:2048, cpus:2, screen:'virtio',
     varsAt:at('uefi.fd'), disks:[{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
   })
@@ -255,7 +291,7 @@ async function launch() {
     detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest),
       desktopHandoff(guest,status,record.workspace), setupPower(record.workspace),
       guest.on('relay', link => {
-        if (net) connectorStatus(link?.state === 'connected' ? 'connected'
+        if (net || connection) connectorStatus(link?.state === 'connected' ? 'connected'
           : link?.state === 'connecting' ? 'connecting' : 'lost')
       }),
       guest.on('state', value => {
@@ -266,14 +302,29 @@ async function launch() {
       guest.on('log', line=>{ if (/QuotaExceededError/.test(line)) report(Error('Disk full. Shut down the guest and make room on the host.')) }))
     detach.push(setupAssistant({canvas:$('screen'),onType:line=>typeLine($('screen'),line),
       screenshot:()=>guest.screenshot()}))
+    if (!net) detach.push(listenForPairing(guest,
+      linked=>{connection=linked;connectorStatus('connecting')},
+      ()=>{connection=undefined;connectorStatus('lost')}))
     await Promise.all([guest.start(),signal.promise])
   } finally {
     vm=null
     for (const remove of detach) remove()
+    if (!net) connection = undefined
     await guest.dispose()
     if (document.fullscreenElement) await document.exitFullscreen()
   }
 }
+// Never reapply a starter overlay to a writable disk. Publish the new pair
+// only once both images have been verified and fully written to storage.
+async function switchDesktop() {
+  const {other,...selected} = current
+  if (other) {
+    current = {...other,other:selected}
+    localStorage.setItem(key,JSON.stringify(current))
+  } else current = await install(selected)
+  await launch()
+}
+$('switch-desktop').onclick=()=>locked(switchDesktop)
 $('start').onclick=()=>locked(launch)
 $('shutdown').onclick=()=>vm?.shutdown().catch(report)
 $('stop').onclick=()=>{ if (confirm('Cut power to the VM? Unsaved changes may be lost.')) vm?.stop() }
@@ -297,7 +348,8 @@ $('incoming').onchange=event=>{
 $('remove').onclick=()=>locked(async()=>{
   if (!confirm('Permanently delete this OrbitOS disk from this browser profile? All its files will be lost.')) return
   await (await navigator.storage.getDirectory()).removeEntry(current.directory,{recursive:true})
-  localStorage.removeItem(key)
+  if (current.other) localStorage.setItem(key,JSON.stringify(current.other))
+  else localStorage.removeItem(key)
 })
 window.addEventListener('beforeunload',e=>{ if(active){e.preventDefault(); e.returnValue=''} })
 window.addEventListener('storage',e=>{if(!active && e.key===key) paint()})

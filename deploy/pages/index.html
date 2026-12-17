@@ -16,6 +16,11 @@
       <button id="immersive" aria-label="Full screen" title="Full screen" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
       </button>
+      <nav class="boot-links" aria-label="OrbitOS guides">
+        <a href="./docs/start/" target="_blank" rel="noopener">Get started</a>
+        <a href="./docs/run/" target="_blank" rel="noopener">Run it yourself</a>
+        <a href="https://github.com/andeplane/orbitos" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
       <div class="splash">
         <div class="wordmark">
           <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
@@ -28,6 +33,10 @@
         <button id="reveal" hidden>Show Linux now</button>
         <div id="idle" hidden>
           <button id="start">Start OrbitOS</button>
+          <section id="update" hidden>
+            <p id="update-info"></p>
+            <button id="switch-desktop" aria-describedby="update-info">Try updated desktop</button>
+          </section>
           <details id="storage">
             <summary>Options</summary>
             <p id="usage"></p>
@@ -49,6 +58,12 @@
       <div id="viewport">
         <canvas id="screen" tabindex="0" aria-label="OrbitOS desktop" aria-keyshortcuts="Control+Alt+M"></canvas>
       </div>
+      <button id="desktop-full" aria-label="Full screen" title="Full screen" hidden>
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path class="enter" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
+          <path class="leave" d="M9 3v6H3m12-6v6h6m-6 12v-6h6m-12 6v-6H3"/>
+        </svg>
+      </button>
       <dialog id="power" aria-labelledby="power-heading">
         <form method="dialog">
           <h2 id="power-heading">OrbitOS</h2>
@@ -59,6 +74,7 @@
           <button id="full" type="button">Full screen</button>
           <button id="app-full" type="button" hidden>Toggle app full screen (F11)</button>
           <button id="shutdown" type="button">Shut down</button>
+          <p id="switch-hint" hidden>After shutdown, you can switch desktops and keep both disks.</p>
           <button id="stop" type="button">Force power off</button>
           <button autofocus>Cancel</button>
         </form>
@@ -74,7 +90,7 @@
         <button type="button" data-copy-connector aria-label="Copy connector command">Copy</button>
       </div>
       <span role="status" class="copy-result"></span>
-      <p>Allow local network access if Chrome asks. Use the same Chrome profile to reopen your saved disk. Keep Terminal open while you use OrbitOS.</p>
+      <p>Open the link in the same Chrome profile. Allow local network access if Chrome asks. Return to your desktop and keep Terminal open.</p>
     </template>
   </main>
 </body>

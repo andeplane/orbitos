@@ -45,13 +45,18 @@ export function setupFullscreen(machine, button) {
 // Linux switches modes. Tidemark maps each axis from its full bounding box.
 export function fitGuestDisplay(canvas, guest) {
   const viewport = canvas.parentElement
-  let timer
+  let timer, lastWidth, lastHeight
   function resize() {
     const {clientWidth:w, clientHeight:h} = viewport
     if (!w || !h) return
-    // Cap emulator work on large monitors. Keep a usable desktop on small ones.
-    const scale = Math.min(1920/w, 1200/h, Math.max(1, 960/w, 640/h))
-    guest.requestScreenSize(Math.round(w*scale/8)*8, Math.round(h*scale))
+    // Limit the actual framebuffer, preserving aspect ratio and CSS input mapping.
+    const scale = Math.min(1440/w, 900/h, Math.max(1, 960/w, 640/h))
+    const width = Math.max(8, Math.round(w*scale/8)*8)
+    const height = Math.max(1, Math.round(h*scale))
+    if (width === lastWidth && height === lastHeight) return
+    guest.requestScreenSize(width, height)
+    lastWidth = width
+    lastHeight = height
   }
   const observer = new ResizeObserver(() => {
     clearTimeout(timer)

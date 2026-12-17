@@ -27,7 +27,7 @@ for unit in ssh.service ssh.socket sshd.service getty@tty1.service serial-getty@
     apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service; do
     ln -sf /dev/null "$etc/$unit"
 done
-# The default loader supplies no adapter. A user-supplied relay can add one.
+# Pages can attach its local web connector after the NIC has a DHCP lease.
 install -d -m0755 etc/systemd/resolved.conf.d "$etc/multi-user.target.wants"
 for unit in systemd-networkd.service systemd-resolved.service; do
     test -f "usr/lib/systemd/system/$unit"

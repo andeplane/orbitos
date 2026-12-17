@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from manual import build_docs
 
 
 PAGES = Path(__file__).resolve().parent
@@ -18,7 +19,7 @@ RELEASE = "https://github.com/andeplane/orbitos/releases/download/v0.1.0/OrbitOS
 CHUNK = 32 * 1024 * 1024
 ASSETS = (
     "index.html", "style.css", "launch.js", "preview.js", "startup.js", "isolate.js", "vault.mjs",
-    "assist.css", "assist.js", "fullscreen.js", "keyboard.js", "notices.html",
+    "assist.css", "assist.js", "fullscreen.js", "keyboard.js", "notices.html", "pairing.js",
 )
 
 
@@ -49,6 +50,19 @@ def copy_assets(site):
     # Preserve relative SDK imports and the original firmware and GPU notices.
     for directory in ("packages", "modules"):
         shutil.copytree(sdk / directory, site / "sdk" / directory)
+    view = site / "sdk/packages/io/display/src/view.js"
+    if sha256(view.read_bytes()).hexdigest() != "8b0d14dbba3c2d7e40c198f5d11977c7ac2c6d0908925f40b13f9b997bbbf9a7":
+        raise ValueError("Review the display adapter for this version of Tidemark")
+    shutil.copyfile(PAGES.parent / "browser64/screen.js", view)
+    path = site / "sdk/packages/io/net/src/index.js"
+    net = path.read_text()
+    needle = 'new WebSocket(relay.url, ["wisp-v2"])'
+    if net.count(needle) != 1:
+        raise ValueError("Review live pairing for this version of Tidemark")
+    path.write_text('import {openConnector} from "../../../../../pairing.js";\n' +
+                    net.replace(needle, "openConnector(relay.url, portal)"))
+    build_docs(site)
+    shutil.copyfile(ROOT / "docs/images/recommendations.png", site / "docs/recommendations.png")
     notices = site / "licenses"
     notices.mkdir()
     for name in ("MIT", "APACHE"):
@@ -88,7 +102,7 @@ def split_disk(archive, site, expected):
     workspace = {"sha256": digest, "bytes": starter.stat().st_size}
     starter.rename(media / f"workspace-{digest}.gz")
     manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
-                "parts": parts, "workspace": workspace, "hostfs": 1}
+                "parts": parts, "workspace": workspace, "hostfs": 1, "desktop": 2}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 

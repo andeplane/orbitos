@@ -1,0 +1,39 @@
+<h1>Run OrbitOS yourself</h1>
+<p>Choose where Linux runs and where your work should live. Each installation has its own disk or volume. Opening the same project on two installations does not synchronize them.</p>
+
+<h2 id="compare">Pick a setup</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Setup</th><th>Where work runs</th><th>When the tab closes</th></tr></thead>
+<tbody>
+<tr><td><a href="../browser/">Public browser VM</a></td><td>64-bit Debian in Chrome</td><td>Stops. Disk stays in that profile.</td></tr>
+<tr><td><a href="#local">Private browser VM</a></td><td>Chrome with a local launcher</td><td>Stops. Separate site storage.</td></tr>
+<tr><td><a href="../docker/">Docker desktop</a></td><td>Linux container on your host</td><td>Keeps running while the container runs.</td></tr>
+<tr><td><a href="../vmware/">VMware</a></td><td>A full Debian virtual machine</td><td>Independent of the browser.</td></tr>
+</tbody></table></div>
+<p>For a first look, <a href="../start/">try the public VM</a>. A local connector can give that VM web access. For sustained use with an IDE or autonomous tasks, start with Docker or a VM that matches your CPU. On Apple Silicon, native ARM64 virtualization avoids emulating an x86 CPU in Chrome.</p>
+
+<h2 id="source">Get the source</h2>
+<p>Open a terminal on your Mac or Linux computer and clone the <a href="https://github.com/andeplane/orbitos">public repository</a>. Run the commands below from this checkout.</p>
+<pre><code>git clone https://github.com/andeplane/orbitos.git
+cd orbitos</code></pre>
+<p>The compiled desktop is included. To change the React and TypeScript code, edit <code>src/</code> and rebuild with Node.js 22 or newer using <code>npm ci</code> followed by <code>npm run build</code>.</p>
+
+<h2 id="docker">Keep a desktop running in Docker</h2>
+<p>Start Docker Desktop or a Linux Docker engine with Compose. Run the desktop configuration explicitly.</p>
+<pre><code>docker compose -f compose.desktop.yaml up -d --build</code></pre>
+<p>When the container is healthy, retrieve its password in a private terminal.</p>
+<pre><code>docker compose -f compose.desktop.yaml exec desktop orbit-password</code></pre>
+<p>Visit <a href="http://127.0.0.1:6080/vnc.html?autoconnect=1&amp;resize=remote">the local viewer</a>. Keep it on loopback. The display uses noVNC. Linux runs inside the container and shares the Docker host kernel. See <a href="../docker/">Docker setup and storage</a> for the persistent home, logs, shutdown and a separate browser IDE.</p>
+
+<h2 id="vmware">Build a virtual machine</h2>
+<p>On macOS, open <code>deploy/full/Build OrbitOS Desktop.command</code> in Finder. For a manual build, follow the <a href="../vmware/#build">architecture-specific instructions</a>. Use ARM64 for Apple Silicon and AMD64 for Intel or AMD hardware.</p>
+<p>The VM has its own kernel, user account, virtual disk and network adapter. Allow time for first-boot package installation. The images have been tested with QEMU. Fusion and Workstation still need direct verification.</p>
+
+<h2 id="local">Use a private browser VM</h2>
+<p>Use this path for a dedicated browser profile with your own Linux account. It has a separate local origin and a network relay that can also reach services on your local network. Run only code you trust.</p>
+<p>Install Python 3.9+, Node.js 22+, npm, curl and stable Rust with Cargo. Creating the setup media uses <code>hdiutil</code> on macOS or <code>xorriso</code> on Linux. Open <strong>Start OrbitOS.command</strong> on macOS or run the launcher from the checkout.</p>
+<pre><code>python3 -B deploy/launch.py</code></pre>
+<p>Keep the launcher open, follow the prompts and choose a password for <code>orbit</code>. Debian installs the desktop on first boot. For authentication in your regular browser, follow the <a href="https://github.com/andeplane/orbitos/blob/main/APPS.md#sign-in-through-your-regular-browser">provider sign-in guide</a>. Return to the same launcher and profile for this disk.</p>
+
+<h2 id="agent">Connect an agent</h2>
+<p>From a running Linux desktop, use <code>orbit system.describe</code> to see the available commands. A long-running process needs a running host. The <a href="../agents/#headless">headless runner</a> can also operate on an independent workspace file without a graphical session. You supply the model, account and scheduling logic.</p>

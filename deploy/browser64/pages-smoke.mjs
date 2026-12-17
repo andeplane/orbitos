@@ -34,7 +34,7 @@ export function createMachine({uuid}) {
 const server = createServer(async (req,res) => {
   const file = req.url.split('?')[0].slice(1) || 'index.html'
   const send = (type,data) => res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(data)
-  if (file === 'disk.json') return send('application/json',JSON.stringify({...part,parts:[part],workspace}))
+  if (file === 'disk.json') return send('application/json',JSON.stringify({...part,parts:[part],workspace,desktop:2,hostfs:1}))
   if (file === 'media/workspace-'+workspace.sha256+'.gz') {
     layers++
     return send('application/octet-stream',layer)
@@ -72,7 +72,18 @@ try {
   await graph.last().waitFor()
   await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
   assert.equal(await page.evaluate(()=>crossOriginIsolated),true)
+  const links = page.locator('#configure .boot-links')
+  for (const [name,href] of [['Get started','./docs/start/'],['Run it yourself','./docs/run/'],['GitHub','https://github.com/andeplane/orbitos']]) {
+    const link = links.getByRole('link',{name,exact:true})
+    assert.equal(await link.isVisible(),true,name)
+    assert.equal(await link.getAttribute('href'),href)
+    assert.equal(await link.getAttribute('target'),'_blank')
+    assert.match(await link.getAttribute('rel'),/\bnoopener\b/)
+  }
+  const record = () => page.evaluate(()=>JSON.parse(localStorage.getItem('orbitos.pages.v1')))
   const first = await page.evaluate(()=>window.fixture.uuid)
+  assert.equal((await record()).desktop,2)
+  assert.equal((await record()).hostfs,true)
   const installed = () => page.evaluate(async () => {
     const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(directory)
@@ -124,7 +135,25 @@ try {
   assert.equal(await preview.locator('*').count(),0)
   assert.equal(await page.evaluate(()=>document.activeElement.id),'screen')
   assert.deepEqual(await page.locator('#screen').boundingBox(),{x:0,y:0,width:1360,height:900})
-  assert.equal(await page.locator('#machine button:visible').count(),0)
+  const supportsFull = await page.evaluate(()=>document.fullscreenEnabled)
+  const full = page.locator('#desktop-full')
+  assert.equal(await page.locator('#machine button:visible').count(),Number(supportsFull))
+  assert.equal(await full.isVisible(),supportsFull)
+  if (supportsFull) {
+    for (const button of [full,menu.locator('#full')]) {
+      for (const active of [true,false]) {
+        if (button !== full) await power()
+        await button.click()
+        await page.waitForFunction(active=>
+          !!document.fullscreenElement===active && document.activeElement.id==='screen' &&
+          document.getElementById('desktop-full').getAttribute('aria-pressed')===String(active),active)
+        const label = active ? 'Exit full screen' : 'Full screen'
+        assert.equal(await full.getAttribute('aria-label'),label)
+        assert.equal(await menu.locator('#full').textContent(),label)
+        assert.equal(await menu.isVisible(),false)
+      }
+    }
+  }
   await power()
   await menu.waitFor()
   await page.keyboard.press('Escape')
@@ -133,6 +162,8 @@ try {
   assert.equal(await page.locator('#app-full').isVisible(),false)
   await page.locator('#shutdown').click()
   await page.locator('#start').waitFor()
+  const change = page.locator('#switch-desktop')
+  assert.equal(await change.isVisible(),false)
   await page.locator('#storage > summary').click()
   await page.locator('#storage .connector summary').click()
   await page.locator('#storage [data-copy-connector]').click()
@@ -157,7 +188,7 @@ try {
   const help = menu.locator('#network-help')
   assert.equal(await menu.locator('#network').textContent(),'Internet off')
   await help.locator('summary').press('Enter')
-  assert.match(await help.innerText(),/Shut down/)
+  assert.match(await help.innerText(),/Run the command in Terminal on this computer\. Keep this tab open\./)
   assert.match(await help.innerText(),/Allow local network access/)
   await page.evaluate(()=>{ window.copied = '' })
   const copy = help.getByRole('button',{name:'Copy connector command'})
@@ -191,8 +222,63 @@ try {
     c.fillRect(180,160,920,400)
   })
   await page.waitForSelector('body.running #machine:not([inert])')
-  assert.deepEqual(errors,[])
   console.log('PASS ready marker, full-tab canvas, keyboard power menu and saved disk reopening')
+
+  // A legacy disk has private changes that must survive the update, both
+  // directions of switching and deletion of the new disk. Only this fresh
+  // browser context and the disposable OPFS fixture are used.
+  const old = await page.evaluate(async()=>{
+    const key = 'orbitos.pages.v1'
+    const saved = JSON.parse(localStorage.getItem(key))
+    delete saved.desktop
+    localStorage.setItem(key,JSON.stringify(saved))
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(saved.directory)
+    const writer = await (await dir.getFileHandle('disk.qcow2')).createWritable()
+    await writer.write('saved legacy work')
+    await writer.close()
+    return saved
+  })
+  const shutdown = async()=>{
+    await power()
+    await menu.locator('#shutdown').click()
+    await change.waitFor()
+    assert.equal(await page.locator('#state').textContent(),'Powered off')
+  }
+  await shutdown()
+  if (proof) await page.screenshot({path:join(proof,'switch-desktop.png')})
+  page.on('dialog',dialog=>dialog.type()==='confirm' ? dialog.accept() : dialog.dismiss())
+  const switchDesktop = async()=>{
+    await change.click()
+    await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
+    const saved = await record()
+    assert.equal(await page.evaluate(()=>window.fixture.uuid),saved.uuid)
+    await page.locator('#reveal').click()
+    await page.waitForSelector('body.running #machine:not([inert])')
+    await shutdown()
+    return saved
+  }
+  const {other,...updated} = await switchDesktop()
+  assert.equal(updated.desktop,2)
+  assert.notEqual(updated.uuid,first)
+  assert.notEqual(updated.directory,old.directory)
+  assert.deepEqual(other,old)
+  assert.equal(await installed(),'sample workspace')
+  assert.deepEqual(await switchDesktop(),{...old,other:updated})
+  assert.equal(await installed(),'saved legacy work')
+  assert.deepEqual(await switchDesktop(),{...updated,other:old})
+  assert.deepEqual([downloads,layers],[2,2])
+  await page.locator('#storage > summary').click()
+  await page.locator('#remove').click()
+  await page.waitForFunction(uuid=>JSON.parse(localStorage.getItem('orbitos.pages.v1'))?.uuid===uuid,first)
+  assert.deepEqual(await record(),old)
+  assert.equal(await installed(),'saved legacy work')
+  assert.equal(await page.evaluate(async directory=>{
+    const root = await navigator.storage.getDirectory()
+    try { await root.getDirectoryHandle(directory); return false }
+    catch (error) { return error.name==='NotFoundError' }
+  },updated.directory),true)
+  assert.deepEqual(errors,[])
+  console.log('PASS separate updated disk, switching both ways and retaining legacy work on deletion')
 } finally {
   await browser?.close()
   server.closeAllConnections()

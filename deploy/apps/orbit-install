@@ -1,99 +1,225 @@
-#!/bin/sh
-# Optional software for the Debian desktop. Run this as the desktop user.
-set -eu
+#!/usr/bin/python3 -I
+"""Install verified Linux tools in the current account, without running package hooks."""
+from base64 import b64decode
+import fcntl
+from hashlib import file_digest
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
 
-usage() {
-    cat <<'HELP'
-Usage: orbit-install {status|codex|claude|vscode|cursor}
-  status   Show command paths without installing or starting anything
-  codex    Install or update Codex CLI for this user
-  claude   Install or update Claude Code for this user
-  vscode   Install Visual Studio Code for the whole VM via sudo apt-get
-  cursor   Install Cursor for the whole VM via sudo apt-get
-HELP
+# Release pins from npm dist.integrity, VS Code update API sha256hash and
+# downloads.cursor.com/aptrepo stable Packages.gz. Update URLs and pins together.
+TOOLS = {"codex": "codex", "claude": "claude", "vscode": "code", "cursor": "cursor"}
+TITLES = {"vscode": "Visual Studio Code", "cursor": "Cursor"}
+VERSIONS = {"codex": "0.178.0", "claude": "2.1.352", "vscode": "1.151.0", "cursor": "3.35.4"}
+PINS = {
+    "amd64": {
+        "codex": "B/+rnXGqC65TJO29PE38R2W/q+fdUe3l/+EMtStML5l2+0RHWO++8U2nOYMz26CYIeXO4b/m6eQluGbi9Upb+g==",
+        "claude": "vQxyky4iTGbBPk9U8I4LGM7TR7M2pqfxhuMtGp5naZCjBB6nPeCOs61EgMmPrcGwq89/Q9EjNnOV9U1rCVWzBQ==",
+        "vscode": "052130651145c4e2d1fb95b56af56712cdba64059d3fba89025f3feb8b08cfd4",
+        "cursor": "2262b4d8ca8635b482eb952d1ce113e3ee4aa535bf41ecdbc2a1e1f8bd9ff2cd",
+    },
+    "arm64": {
+        "codex": "gWK0bE5DGVbjihSwp/gC60ihEdEx+Sdyth1mR8xojzFkLIjG24qP+5wKHPCm18/yYvudQKiey0z9KxC+ZsY5kQ==",
+        "claude": "O81z5EDWzCrJ6dHF53qDSODrD3Y2wnX2LkNanvryS9e3kkXXYQHiX4kdUQEgDz5ajDT/+sL1XZSpiw7nBIt7EQ==",
+        "vscode": "60c4a8f639727b73e179e742841f3acb975606746a0f907fedb2c461753af607",
+        "cursor": "8453878c51c04c7cd98f4bda1ecf59bffc3bac02860b973ffe2a693709167c48",
+    },
 }
+# The browser disk includes GTK, GBM and NSPR, but not all Electron dependencies.
+# Debian trixie package download pages supply the SHA-256 pins, amd64 then arm64.
+LIBRARIES = [
+    ("libnss3.so", "n/nss/libnss3_3.110-1+deb13u5",
+     "7059839165c39e734ff59c712fde83ef5ea01328872819dfbabd1c08e75f3116",
+     "71ec50f97b4e5df10609e521559cfccf96f29d73681284e9a48edd4400d5a0a5"),
+    ("libsecret-1.so.0", "libs/libsecret/libsecret-1-0_0.21.7-1",
+     "949c5428cd3427486ac6c4dfc6d9400ce786c504c02334acc903c873aa52d14f",
+     "48b439ab6dcaac0ea18ad31143fc673d2c5fbdc3e4c584c96429f24a7792d829"),
+    ("libXtst.so.6", "libx/libxtst/libxtst6_1.2.5-1",
+     "4f254f80b8984203474745d6428e8c2de2148f19b37aa01a601dbe9ac03196eb",
+     "55325d4bbd1f7a7363ef5c5d150603a3d955cb2c307e33c1e5faaa0c92394212"),
+    ("libXss.so.1", "libx/libxss/libxss1_1.2.3-1+b3",
+     "302d4a97800429fa0d67ae2e0e8e3adc1228b12d25d3d3cca6c9d24eeff40a6c",
+     "ffbdfe7ee0644984dfe7577a22edee74f1e3b2dd76721417c8e45aed9388a220"),
+]
 
-fail() {
-    printf 'orbit-install: %s\n' "$*" >&2
-    exit 1
-}
 
-require() {
-    command -v "$1" >/dev/null 2>&1 || fail "Missing $1. Check the Debian prerequisites in APPS.md."
-}
+def reject(message):
+    raise SystemExit("orbit-install: " + message)
 
-[ "$#" -eq 1 ] || { usage >&2; exit 2; }
-case "$1" in
-    -h|--help|help) usage; exit 0 ;;
-    status|codex|claude|vscode|cursor) ;;
-    *) usage >&2; exit 2 ;;
-esac
-[ "$(id -u)" -ne 0 ] || fail 'Run as your normal desktop user, without sudo.'
-prefix=${HOME:?Set HOME to your desktop home directory}/.local
 
-if [ "$1" = status ]; then
-    for app in codex claude code cursor; do
-        path=$(command -v "$app" || :)
-        if [ -z "$path" ] && [ -x "$prefix/bin/$app" ]; then
-            path="$prefix/bin/$app (outside PATH)"
-        fi
-        printf '%-8s %s\n' "$app" "${path:-missing}"
-    done
-    exit 0
-fi
+def package_url(app, arch):
+    cpu = "x64" if arch == "amd64" else "arm64"
+    version = VERSIONS[app]
+    if app == "codex":
+        return f"https://registry.npmjs.org/@openai/codex/-/codex-{version}-linux-{cpu}.tgz"
+    if app == "claude":
+        pkg = f"claude-code-linux-{cpu}"
+        return f"https://registry.npmjs.org/@anthropic-ai/{pkg}/-/{pkg}-{version}.tgz"
+    if app == "vscode":
+        build = "1797318014" if arch == "amd64" else "1797317939"
+        return ("https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
+                f"b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97/code_{version}-{build}_{arch}.deb")
+    return ("https://downloads.cursor.com/production/212f328bc5d0111a7380463c78912885b648b440/"
+            f"linux/{cpu}/deb/{arch}/deb/cursor_{version}_{arch}.deb")
 
-[ ! -e /etc/orbitos-demo ] ||
-    fail 'This demo is offline. Install optional apps in OrbitOS Desktop with internet access.'
 
-require dpkg
-arch=$(dpkg --print-architecture)
-case "$arch" in
-    amd64) platform=x64 ;;
-    arm64) platform=arm64 ;;
-    *) fail "Expected 64-bit Debian amd64 or arm64. Found $arch." ;;
-esac
+def run(args, error, cwd, timeout=600):
+    # Nothing from the user's shell, account or session is required for setup.
+    env = {"HOME": str(cwd), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+           "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+    result = subprocess.run(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=timeout)
+    if result.returncode:
+        reject(error)
+    return result.stdout.decode(errors="replace").strip()
 
-install_cli() {
-    require node
-    require npm
-    node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' ||
-        fail 'Install Node.js 18 or newer. Debian 13 provides Node.js 20.'
-    npm install --global --prefix "$prefix" --include=optional --engine-strict \
-        --no-audit --no-fund "$2@latest"
-    "$prefix/bin/$1" --version
-    if [ "$(command -v "$1" || :)" != "$prefix/bin/$1" ]; then
-        cat <<'PATH_HINT'
-To use the new command in this terminal, run
-export PATH="$HOME/.local/bin:$PATH"
-PATH_HINT
-    fi
-}
 
-install_editor() {
-    require curl
-    require dpkg-deb
-    require sudo
-    require apt-get
-    tmp=$(mktemp -d /tmp/orbit-install.XXXXXXXXXX)
-    deb="$tmp/$1.deb"
-    trap 'rm -f -- "$deb"; rmdir -- "$tmp"' EXIT
-    trap 'exit 1' HUP INT TERM
-    printf 'Downloading %s for %s from %s\n' "$1" "$arch" "$2"
-    curl --disable --fail --silent --show-error --location --proto '=https' \
-        --proto-redir '=https' --connect-timeout 20 --retry 2 --output "$deb" "$2"
-    [ "$(dpkg-deb --field "$deb" Package)" = "$1" ] || fail 'Unexpected Debian package name.'
-    [ "$(dpkg-deb --field "$deb" Architecture)" = "$arch" ] || fail 'Unexpected Debian architecture.'
-    # Let apt's unprivileged _apt user read the public package.
-    chmod 0711 "$tmp"
-    chmod 0644 "$deb"
-    printf 'Installing %s %s system-wide. Review any APT prompts.\n' "$1" "$(dpkg-deb --field "$deb" Version)"
-    sudo apt-get --no-remove install "$deb"
-    printf 'Launch from the desktop menu or run %s .\n' "$1"
-}
+def verify(archive, pin):
+    expected = bytes.fromhex(pin) if len(pin) == 64 else b64decode(pin, validate=True)
+    with archive.open("rb") as stream:
+        actual = file_digest(stream, "sha256" if len(pin) == 64 else "sha512").digest()
+    if actual != expected:
+        reject("Download checksum failed. This package was not installed.")
 
-case "$1" in
-    codex) install_cli codex @openai/codex ;;
-    claude) install_cli claude @anthropic-ai/claude-code ;;
-    vscode) install_editor code "https://update.code.visualstudio.com/latest/linux-deb-$platform/stable" ;;
-    cursor) install_editor cursor "https://api2.cursor.sh/updates/download/golden/linux-$platform-deb/cursor/latest" ;;
-esac
+
+def fetch(tmp, url, pin):
+    archive = tmp / "download"
+    # Direct HTTPS only, with curlrc disabled. Never follow a redirect.
+    run(["/usr/bin/curl", "--disable", "--fail", "--silent", "--ipv4", "--proto", "=https",
+         "--connect-timeout", "30", "--max-time", "1200", "--speed-time", "90",
+         "--speed-limit", "64", "--max-filesize", "314572800", "--output", archive, url],
+        "Download failed. Check guest internet access and free space, then retry.", tmp, 1220)
+    verify(archive, pin)
+    return archive
+
+
+def unpack_deb(tmp, archive, package, arch, destination):
+    fail = "Unexpected Debian package or architecture."
+    for field, expected in (("Package", package), ("Architecture", arch)):
+        if run(["/usr/bin/dpkg-deb", "--field", archive, field], fail, tmp) != expected:
+            reject(fail)
+    run(["/usr/bin/dpkg-deb", "--extract", archive, destination],
+        "Unpacking failed. Check free space in Linux.", tmp)
+    archive.unlink()
+
+
+def editor(tmp, archive, app, arch, machine, payload, target):
+    exe = TOOLS[app]
+    unpack_deb(tmp, archive, exe, arch, payload)
+    libs = Path("usr/lib") / (machine + "-linux-gnu")
+    for soname, relative, amd, arm in LIBRARIES:
+        if (Path("/") / libs / soname).is_file():
+            continue
+        download = f"https://deb.debian.org/debian/pool/main/{relative}_{arch}.deb"
+        dep = fetch(tmp, download, amd if arch == "amd64" else arm)
+        unpack_deb(tmp, dep, Path(relative).name.split("_")[0], arch, payload)
+        if not (payload / libs / soname).is_file():
+            reject("Missing a required editor library.")
+    # Preserve the vendor's sandbox. Supply missing libraries only to the editor.
+    launcher = Path("usr/share") / exe / "bin" / exe
+    if not (payload / launcher).is_file():
+        reject("Unexpected editor layout.")
+    script = payload / "launch"
+    script.write_text("#!/bin/sh\nexport LD_LIBRARY_PATH=" + shlex.quote(str(target / libs))
+                      + "\nexec " + shlex.quote(str(target / launcher)) + ' "$@"\n')
+    script.chmod(0o700)
+    return Path("launch")
+
+
+def directory(path):
+    path.mkdir(mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        reject("Use private directories owned by your Linux account.")
+    return path
+
+
+def install(app, prefix, root, tmp, arch, machine):
+    name, version = TOOLS[app], VERSIONS[app]
+    link = directory(prefix / "bin") / name
+    if os.path.lexists(link):
+        if link.is_file() and os.access(link, os.X_OK):
+            print(f"{name} is already installed at {link}")
+            return
+        reject("An existing launcher conflicts with this app.")
+    print(f"Downloading {name} {version} for {arch}", flush=True)
+    archive = fetch(tmp, package_url(app, arch), PINS[arch][app])
+    payload = directory(tmp / "payload")
+    target = root / f"{app}-{version}-{tmp.name}"
+    if app in TITLES:
+        entry = editor(tmp, archive, app, arch, machine, payload, target)
+    else:
+        # Only the signed-off platform tarball. No npm lifecycle scripts.
+        run(["/usr/bin/tar", "--no-same-owner", "--no-same-permissions", "-xzf", archive, "-C", payload],
+            "Unpacking failed. Check free space in Linux.", tmp)
+        entry = Path("package/claude" if app == "claude" else
+                     f"package/vendor/{machine}-unknown-linux-musl/bin/codex")
+    if not (payload / entry).is_file() or (payload / entry).is_symlink():
+        reject("Missing the expected program in this release.")
+    (payload / entry).chmod(0o700)
+    payload.rename(target)
+    try:
+        error = "The program could not start. Check Linux desktop dependencies."
+        result = run([target / entry, "--version"], error, tmp, 120)
+        if not re.search(r"\d+\.\d+\.\d+", result):
+            reject(error)
+        if app in TITLES:
+            desktop = directory(directory(prefix / "share") / "applications") / f"orbitos-{name}.desktop"
+            # Quote the absolute path as one desktop entry argument.
+            path = re.sub(r'(["`$\\])', r'\\\1', str(link)).replace("\\", "\\\\").replace("%", "%%")
+            shortcut = tmp / "app.desktop"
+            shortcut.write_text(f'[Desktop Entry]\nType=Application\nName={TITLES[app]}\n'
+                                f'Exec="{path}" %F\nTerminal=false\nCategories=Development;IDE;\n')
+            shortcut.replace(desktop)
+        link.symlink_to(target / entry)
+    except BaseException:
+        shutil.rmtree(target)
+        raise
+    print(f"Installed {name} {version} at {link}")
+
+
+def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print("Usage: orbit-install {status|codex|claude|vscode|cursor}")
+        return
+    if os.getuid() == 0 or os.geteuid() != os.getuid():
+        reject("Run as your normal desktop user, without sudo.")
+    os.umask(0o077)
+    prefix = Path.home() / ".local"
+    if sys.argv[1:] == ["status"]:
+        for name in TOOLS.values():
+            path = shutil.which(name, path=str(prefix / "bin") + ":" + os.environ.get("PATH", ""))
+            print(f"{name:8} {path or 'missing'}")
+        return
+    if len(sys.argv) != 2 or sys.argv[1] not in TOOLS:
+        reject("Choose status, codex, claude, vscode or cursor.")
+    machine = os.uname().machine
+    arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(machine)
+    if not arch or sys.platform != "linux":
+        reject("Expected 64-bit Debian amd64 or arm64.")
+    root = directory(directory(directory(prefix) / "lib") / "orbit-tools")
+    fd = os.open(root, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with tempfile.TemporaryDirectory(dir=root) as tmp:
+            install(sys.argv[1], prefix, root, Path(tmp), arch, machine)
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BlockingIOError:
+        reject("Another app is installing. Try again when it finishes.")
+    except subprocess.TimeoutExpired:
+        reject("Installation timed out. Retry when connected.")
+    except OSError:
+        reject("Cannot install. Check account permissions, free space and Linux dependencies.")

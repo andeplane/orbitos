@@ -54,6 +54,73 @@
   color:var(--muted);
   font-variant-numeric:tabular-nums;
 }
+.install-connect {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 12px;
+  align-items:center;
+  margin-top:14px;
+  padding:12px 15px;
+  color:#342d64;
+  background:#f2f0fc;
+  border-radius:11px;
+}
+.app-list .install-connect p {
+  grid-column:1/-1;
+  font-size:13px;
+  line-height:1.45;
+  margin:0;
+  color:#4a4666;
+}
+.install-connect code {
+  display:block;
+  padding:7px 10px;
+  border-radius:6px;
+  font:13px/1.45 var(--mono);
+  color:#302869;
+  background:#fff;
+  user-select:all;
+  cursor:text;
+}
+.install-check {
+  display:flex;
+  align-items:center;
+  grid-column:2;
+  grid-row:2;
+  gap:11px;
+  color:#615d78;
+  font-size:12px;
+}
+.install-check button {
+  background:#e4defe;
+  color:#423199;
+  font-weight:600;
+  padding:6px 12px;
+  font-size:13px;
+}
+.install-check button:not(:disabled):hover { background:#dcd5fc }
+.install-online {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 8px;
+  padding:9px 13px;
+  font-size:13px;
+  color:#116347;
+  background:#e7f7ef;
+  border-radius:9px;
+  margin-top:14px;
+}
+.install-online .symbol { color:white; background:#177957; border-radius:50%; padding:1px }
+.install-online svg { stroke-width:2.3 }
+.install-online > span:last-child { color:#406854 }
+@container app-list (max-width:485px) {
+  .install-check span { display:none }
+}
+@container app-list (max-width:320px) {
+  .install-connect { display:flex; flex-direction:column; align-items:stretch }
+  .install-check button { width:100% }
+}
 @media(max-width:1010px) {
   #bar:has(#internet-toggle) .kernel.ready { display:none }
   #bar:has(#internet-toggle) button { padding-inline:6px }

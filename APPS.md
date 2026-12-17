@@ -1,21 +1,32 @@
 # Install coding tools in the Debian desktop
 
-Use the full **Debian 13 Xfce** VM. Open **Terminal Emulator** as the regular desktop user. The VM includes Geany for offline editing. The small 32-bit Linux guest embedded in the browser has a separate filesystem and cannot run these packages.
+Use the **Debian 13 Xfce** desktop in the current browser VM or a newly built local VM. Open **System** to choose tools, or run the commands below in **Terminal Emulator** as the regular desktop user. Geany works offline. The separate 32-bit embedded Linux shell cannot run these packages.
+
+On the public demo, run `npx orbitos-connect` on your computer and keep it running. Wait for the guest network check to succeed before installing. Allow several gigabytes of free space for all four tools. Installation uses the guest disk, and downloading and unpacking each package can take time under browser emulation. Existing saved disks keep their original installer.
+
+**Use a private VM for account access.** The public demo allows package installation but disables Orbit’s Codex and Claude launch and sign-in actions. Do not enter credentials in the public VM, including in editors or the shell.
 
 ```sh
 orbit-install status
 ```
 
-Pick the tools you want. Each install command downloads one tool into the VM. You can open the terminal in your project folder before running a launch command.
+Pick the tools you want. Each install command downloads one verified tool into the VM. Open a terminal in your project folder before launching an app.
 
-| App | Install or update | Launch in the current folder |
+| App | Install for this account | Launch in the current folder, private VM |
 | --- | --- | --- |
 | [OpenAI Codex CLI](https://github.com/openai/codex#quickstart) | `orbit-install codex` | `codex` |
 | [Anthropic Claude Code](https://code.claude.com/docs/en/setup#install-with-npm) | `orbit-install claude` | `claude` |
 | [Microsoft Visual Studio Code](https://code.visualstudio.com/docs/setup/linux) | `orbit-install vscode` | `code .` |
 | [Cursor](https://cursor.com/download) | `orbit-install cursor` | `cursor .` |
 
-The installer never asks for an AI token. Complete any account login in the provider's application when you launch it. The terminal clients can work on files visible to your Debian account. Keep provider credentials out of workspace objects, shell commands and VM images you share.
+Use the native service to install several tools in sequence. Omit the argument object to install all four. Already installed tools are skipped. The progress command returns the last batch for this service session, even if you close the setup screen. Each item reports `queued`, `installing`, `installed` or `failed`. Check the error for any failed item and retry it separately.
+
+```sh
+orbit desktop.installAll '{"apps":"codex,vscode"}'
+orbit desktop.installStatus
+```
+
+The installer never asks for an AI token. In a private VM, complete any account login in the provider's application when you launch it. The terminal clients can work on files visible to your Debian account. Keep provider credentials out of workspace objects, shell commands and VM images you share.
 
 ## Try the connection to OrbitOS
 
@@ -30,15 +41,16 @@ A terminal agent can issue those same commands with your permission. For a first
 
 ## What changes
 
-- **Codex and Claude** use the publishers' npm packages, `@openai/codex@latest` and `@anthropic-ai/claude-code@latest`, with optional platform dependencies. They use the current user's `~/.local` prefix and verify the installed binaries with `--version`. The installer leaves system npm configuration and shell startup files alone. If `orbit-install status` reports a command outside PATH, run `export PATH="$HOME/.local/bin:$PATH"` in that terminal.
-- **VS Code and Cursor** install for all users of this VM. The installer chooses amd64 or arm64 via dpkg, downloads the vendor's current Debian package over HTTPS and checks its package name and architecture. These checks catch a wrong download. They do not independently authenticate its contents. Only the final `apt-get` installation uses sudo. Review APT's proposed changes and any vendor prompt to add an update repository. The temporary download is removed on exit. [Microsoft documents its stable download URLs](https://code.visualstudio.com/docs/supporting/faq#how-do-i-download-a-previous-version-of-vs-code). Cursor uses the Linux Debian links from its [official downloads](https://cursor.com/download), with the release set to `latest`.
+- **Codex 0.178.0 and Claude Code 2.1.352** use native Linux archives from the publishers’ npm packages. The installer checks each archive against its pinned SHA-512 digest before unpacking. No npm hooks run.
+- **VS Code 1.151.0 and Cursor 3.35.4** use direct vendor Debian downloads. The installer checks pinned SHA-256 digests, package names and architecture before extracting the files. If a required library is missing, it also retrieves verified Debian 13 libraries for that editor. The installer adds desktop launchers under `~/.local/share/applications` and keeps the editor sandbox enabled.
+- **All tools** install under `~/.local/lib/orbit-tools`. The installer checks `--version` before creating a link under `~/.local/bin`. It requires no sudo and leaves system packages, repositories and shell startup files alone. If needed, run `export PATH="$HOME/.local/bin:$PATH"` in the current terminal. The installer pins the releases listed above. It preserves existing executable launchers and rejects a changed download.
 - **Status** checks command paths locally. It never launches an app. Verify each installed program individually with `codex --version`, `claude --version`, `code --version` or `cursor --version`.
 
-For a separate Debian 13 desktop, the script is [deploy/apps/orbit-install](deploy/apps/orbit-install). It requires a regular account, internet access, ca-certificates, curl, dpkg, apt, gpg and sudo for editors, [Node.js](https://packages.debian.org/trixie/nodejs) and [npm](https://packages.debian.org/trixie/npm) for the CLIs. Debian's Node.js 20 package and npm are installed by the OrbitOS desktop setup. Use `./deploy/apps/orbit-install status` from a checkout.
+For a separate Debian 13 desktop, the script is [deploy/apps/orbit-install](deploy/apps/orbit-install). It requires an amd64 or arm64 desktop, a regular account, internet access, ca-certificates, curl, dpkg, tar and Python 3.11 or later. Use `./deploy/apps/orbit-install status` from a checkout.
 
 ## Test without signing in
 
-From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh`. This networked test installs all four tools in a disposable Debian 13 container. It mounts only the installer, read-only, and checks the command paths, desktop launchers and version output. No desktop session or provider credentials are required. A version check cannot verify a graphical session or an authenticated model request.
+From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh`. This networked test installs all four tools in a disposable Debian 13 container. It mounts the native service, desktop assets and app scripts read-only. It checks the batch API, command paths, desktop launchers, version output and restrictions on launching assistants. No desktop session or provider credentials are required. A version check cannot verify a graphical session or an authenticated model request.
 
 ## Sign in through your regular browser
 

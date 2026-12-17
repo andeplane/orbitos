@@ -1,0 +1,36 @@
+<h1>Your first OrbitOS session</h1>
+<p>Try changing a chart from the terminal while you watch the document. That small experiment shows how a person and an agent can work on the same desktop.</p>
+<p class="actions"><a class="button" href="../../" target="_blank" rel="noopener">Open OrbitOS ↗</a> <a href="../run/">Compare ways to run it</a></p>
+
+<h2 id="boot">Start in Chrome</h2>
+<p>If the boot screen is already open, leave it running. The first visit downloads about 680 MiB, checks the image and boots 64-bit Debian in your tab. Allow 6 GiB of free site storage in a regular desktop Chrome profile. Startup can take several minutes. Try the chart, shared note and task on the boot screen while you wait. Those examples use temporary data.</p>
+<p>Use the full screen icon in the upper right during startup or in the desktop bar. Click again to return to your browser. Select the desktop to send it keyboard input.</p>
+
+<h2 id="welcome">Choose a starting point</h2>
+<ol>
+<li>Enter a company or choose <strong>Just me</strong>. A few local rules suggest roles. You can also type your own.</li>
+<li>Describe something you want to work on. The desktop makes a task for that goal. You decide which steps to add.</li>
+<li>Choose the AI providers you use. These preferences help pick tools. You can leave this blank.</li>
+<li>Review your suggestions. Choose <strong>Finish</strong> to save your workspace. The apps are optional.</li>
+</ol>
+<p><strong>Skip all</strong> opens the sample workspace. You can reopen <strong>Welcome</strong> in the desktop bar later. Your choices live inside this Linux installation.</p>
+
+<h2 id="connect">Install your tools</h2>
+<p>On the last setup step, run this command in Terminal on the computer hosting Chrome. You need Node.js 22 or newer on that computer.</p>
+<pre><code>npx orbitos-connect</code></pre>
+<img src="../recommendations.png" loading="lazy" width="1280" height="720" alt="The last Welcome step shows the command, a network check and suggested tools for a developer who uses OpenAI and Anthropic.">
+<p>Allow local network access in Chrome and return to the original desktop. Keep Terminal running. A green <strong>Network enabled</strong> appears once Linux can reach Debian. Choose <strong>Install</strong> beside a suggestion or <strong>Install all</strong> for all the missing suggestions. You can keep working and check progress in <strong>System → Linux applications</strong>.</p>
+<p class="callout">If you see the older list with only “Offline” labels, <a href="../browser/#update">try the updated desktop</a>. For personal accounts use a <a href="../run/#local">private local installation</a>. Keep passwords and API keys out of the shared Pages site.</p>
+
+<h2 id="first-command">Change a view from Linux</h2>
+<p>Open <strong>Aurora field notes</strong> in the sidebar. Note the graph of the sky readings. Select <strong>Terminal</strong>, choose <strong>Open system terminal</strong> and move the terminal to one side. Go back to the document and run this in the system terminal.</p>
+<pre><code>orbit ui.table '{"id":"sky","mode":"table"}'</code></pre>
+<p>The numbers are the same. The view changed. Restore the chart with the command below.</p>
+<pre><code>orbit ui.table '{"id":"sky","mode":"chart"}'</code></pre>
+<p>Try the same operation without the terminal. Press <kbd>F3</kbd> in the workspace, choose <code>ui.table</code> and enter the JSON argument. An agent can discover both choices with <code>orbit system.describe '{"name":"ui.table"}'</code>. This command interface belongs to the OrbitOS workspace. Other Linux apps have their own interfaces.</p>
+
+<h2 id="task">Run and inspect a task</h2>
+<p>Choose <strong>Tasks</strong>, open <strong>Review linked observations</strong> and run it. Inspect the steps and results. The task has an ID and references the forecast just like the documents do. Learn to <a href="../objects/#tasks">build your own task</a> or <a href="../agents/#read">give an agent a small read-only exercise</a>.</p>
+
+<h2 id="leave">Save and return</h2>
+<p>Save any edits. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> or <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>M</kbd> on a Mac. Choose <strong>Shut down</strong>. Once the desktop powers off, export a backup under <strong>Options</strong> or close the tab. The <a href="../browser/#storage">browser guide</a> explains what stays on this computer.</p>

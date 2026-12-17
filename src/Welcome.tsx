@@ -1,16 +1,8 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {Icon} from './Icon'
+import {Apps, type AppId} from './Apps'
 import type {Run} from './types'
 
-const catalog = {
-  codex:  {name:'Codex CLI',   icon:'terminal', detail:'OpenAI agent in the terminal'},
-  claude: {name:'Claude Code', icon:'terminal', detail:'Anthropic agent in the terminal'},
-  vscode: {name:'VS Code',     icon:'code',     detail:'Code editor with extensions'},
-  cursor: {name:'Cursor',      icon:'code',     detail:'Editor with built-in AI tools'},
-  geany:  {name:'Geany',       icon:'edit',     detail:'Lightweight editor for offline work'}
-}
-type AppId = keyof typeof catalog
-type App = {app:string, installed:boolean, installable:boolean}
 type Profile = {company:string, role:string, goal:string, providers:string}
 const fields = ['company','role','goal','providers'] as const
 const empty:Profile = {company:'', role:'', goal:'', providers:''}
@@ -66,15 +58,12 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
   const [otherVendor, setOtherVendor] = useState(false)
   const [other, setOther] = useState('')
   const [none, setNone] = useState(false)
-  const [inventory, setInventory] = useState<{apps:App[], demo:boolean}>()
+  const [demo, setDemo] = useState<boolean>()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const touched = useRef(false)
-  const [request, setRequest] = useState(0)
-  const [loading, setLoading] = useState(true)
   const {company,role,goal,providers} = profile
   const known = split(providers)
   const selected = split([providers,otherVendor ? other : ''].join(','))
@@ -83,11 +72,11 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     async function load(){
       const platform = await run('desktop.platform')
       if (!active) return
-      if (!request && !touched.current && platform.profile) {
+      setDemo(platform.demo===true)
+      if (!touched.current && platform.profile) {
         const saved = {...empty}
         for (const key of fields) if (typeof platform.profile[key]==='string') saved[key]=platform.profile[key]
         const choices = split(saved.providers)
@@ -98,15 +87,10 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
         setOtherVendor(!!custom)
         setOther(custom)
       }
-      const apps = await run('desktop.apps')
-      if (!Array.isArray(apps)) throw Error('Application list unavailable.')
-      if (active) setInventory({demo:platform.demo===true, apps})
     }
-    load().catch(err=>{
-      if (active) { setInventory(undefined); setError(message(err)) }
-    }).finally(()=>{ if (active) setLoading(false) })
+    load().catch(err=>{if(active)setError(message(err))})
     return ()=>{ active=false }
-  }, [run, request])
+  }, [run])
 
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
@@ -120,7 +104,6 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
   function go(target:number) {
     touched.current = true
     setError('')
-    setNotice('')
     setStep(target)
   }
   function skip(){
@@ -146,35 +129,6 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
     finally { setPending('') }
   }
 
-  async function start(id:AppId, installed:boolean) {
-    if (pending || !inventory || (!installed && inventory.demo)) return
-    setNotice('')
-    setError('')
-    setPending(id)
-    try {
-      const result = await run(installed ? 'desktop.launch' : 'desktop.install', {app:id})
-      if (!result?.started) throw Error('Linux did not confirm launch. Refresh and try again.')
-      setNotice(installed
-        ? 'Started '+catalog[id].name+'.'
-        : 'Follow the '+catalog[id].name+' installer in Terminal. Refresh this list when it finishes.')
-    } catch (err) { setError(message(err)) }
-    finally { setPending('') }
-  }
-
-  function appRow(id:AppId) {
-    const {name, detail, icon} = catalog[id]
-    const app = inventory?.apps.find(entry => entry.app === id)
-    const installed = !!app?.installed
-    const blocked = inventory?.demo && (!installed || id==='codex' || id==='claude')
-    const label = pending===id ? 'Starting…' : blocked ? 'Unavailable' : installed ? 'Open' : app?.installable ? 'Install…' : 'Unavailable'
-    return <div key={id} className="welcome-app">
-      <Icon name={icon} size={19}/>
-      <div><strong>{name}</strong><span>{detail}</span></div>
-      <button type="button" disabled={!!pending || loading || blocked || (!installed && !app?.installable)}
-        aria-label={label+' '+name} onClick={() => start(id, installed)}>{label}</button>
-    </div>
-  }
-
   const customRole = otherRole || (!!role && !suggestions.includes(role))
   const summary = [company,role,selected.join(', ')].filter(Boolean).join('  ·  ')
 
@@ -194,7 +148,7 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
               onChange={e=>edit('company',e.target.value)}/>
           </label>
           <button type="button" className="welcome-solo" onClick={()=>{edit('company','Just me'); go(1)}}>Just me</button>
-          {inventory?.demo && <p className="welcome-hint">Use sample details. Keep credentials and private work out of this shared demo.</p>}
+          {demo && <p className="welcome-hint">Use sample details. Keep credentials and private work out of this shared demo.</p>}
         </>}
         {step===1 && <>
           <p>{company.trim() && company!=='Just me' ? 'A few ideas for '+company.trim()+'. ' : ''}Choose a role or enter your own.</p>
@@ -241,22 +195,10 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
         {final && <>
           {summary && <p className="welcome-profile">{summary}</p>}
           {goal.trim() && <p className="welcome-goal"><Icon name="task" size={18}/>{goal.trim()}</p>}
-          <p className="welcome-hint">Finish saves your choices locally.{inventory?.demo === false && ' Apps are optional and install only when you choose them.'}</p>
-          <div className="welcome-summary">
-            <h3>Suggested tools</h3>
-            <button type="button" disabled={!!pending || loading} onClick={()=>{
-              setNotice(''); setError(''); setRequest(n=>n+1)
-            }}>{loading ? 'Checking apps…' : 'Refresh list'}</button>
-          </div>
-          {inventory ? <>
-            {recommendations(goal,selected).map(appRow)}
-            <p className="welcome-hint">{inventory.demo
-              ? 'App installers are disabled in this demo. Use the local launcher or a native VM to install coding tools and sign in.'
-              : 'Downloads need internet access. Sign in to Codex CLI or Claude Code in the terminal after installation.'}</p>
-            {!inventory.demo && selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
-          </> : !loading && <p>Refresh to check available apps. You can finish without installing anything.</p>}
+          {demo!==undefined ? <Apps run={run} demo={demo} recommended={recommendations(goal,selected)}/> :
+            <p>Checking application availability. You can finish without installing anything.</p>}
+          {selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
         </>}
-        {notice && <p className="welcome-feedback" role="status">{notice}</p>}
         {error && <p className="welcome-feedback bad" role="alert">{error}</p>}
       </div>
     </div>

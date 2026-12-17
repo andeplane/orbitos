@@ -19,6 +19,8 @@ DESKTOP = "/opt/orbit/tools/native.mjs"
 VIEW = "/opt/orbit/tools/view.mjs"
 APP = "/opt/orbit/web/app.mjs"
 STYLE = "/opt/orbit/web/style.css"
+INSTALLER = "/usr/local/bin/orbit-install"
+ASSISTANT = "/usr/local/bin/orbit-assist"
 UNIT = "/etc/systemd/system/workspace-ready"
 FIXED_TIME = 1797429600
 CLUSTER = 65536
@@ -138,6 +140,8 @@ def customize():
              "Rebuild web/app.mjs before preparing the Pages workspace")
     fsunit = "/etc/systemd/system/orbit-hostfs.service"
     files = {fsunit: (HERE / "orbit-hostfs.service").read_bytes(),
+             INSTALLER: (SOURCE / "deploy/apps/orbit-install").read_bytes(),
+             ASSISTANT: (SOURCE / "deploy/apps/orbit-assist").read_bytes(),
              "/opt/orbit/tools/orbit-hostfs.py": (HERE / "orbit-hostfs.py").read_bytes(),
              "/etc/modules-load.d/orbit-hostfs.conf": b"fuse\n",
              DESKTOP: native.encode(), VIEW: view.encode(), APP: app, STYLE: style,
@@ -150,10 +154,11 @@ def customize():
         path = Path(f"guest-{n}")
         path.write_bytes(content)
         path.chmod(0o644)
-        if destination in (DESKTOP, VIEW, APP, STYLE):
+        if destination in (DESKTOP, VIEW, APP, STYLE, INSTALLER, ASSISTANT):
             commands.append("rm " + destination)
         commands.append(f"write {path} {destination}")
-        for field, value in (("uid", "0"), ("gid", "0"), ("mode", "0100644"),
+        mode = "0100755" if destination in (INSTALLER, ASSISTANT) else "0100644"
+        for field, value in (("uid", "0"), ("gid", "0"), ("mode", mode),
                              ("atime", "@" + str(FIXED_TIME)), ("ctime", "@" + str(FIXED_TIME)),
                              ("mtime", "@" + str(FIXED_TIME)), ("crtime", "@" + str(FIXED_TIME))):
             commands.append(f"set_inode_field {destination} {field} {value}")

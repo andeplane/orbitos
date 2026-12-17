@@ -11,7 +11,8 @@ import {Graph} from './Graph'
 import {Icon} from './Icon'
 import {Palette} from './Palette'
 import {Editor} from './Editor'
-import {Network} from './Network'
+import {Network,NetworkProvider} from './Network'
+import {Apps} from './Apps'
 import {Welcome} from './Welcome'
 import {IDE,findInIDE} from './IDE'
 import {isLinuxSession as native,bindLinux} from './native'
@@ -50,6 +51,7 @@ const list=()=>system.state.objects
 const get=(id?:string)=>list().find(o=>o.id===id)
 const byRef=(o:Item)=>o.refs.map(id=>get(id)!).filter(Boolean)
 const platform=native?await run('desktop.platform'):null
+if(platform?.demo)document.documentElement.classList.add('browser-vm')
 let route:Route={view:'collection',id:get(platform?.profile?.documentId)?.id??list()[0]?.id}
 const previous:Route[]=[]
 let modal:Modal|undefined=platform?.firstRun?{kind:'welcome'}:undefined
@@ -65,7 +67,7 @@ const views=new Map<string,string>()
 let filter=''
 let query=''
 const selected=()=>get(route.id)
-function draw(){flushSync(()=>root.render(<Desktop/>))}
+function draw(){flushSync(()=>root.render(native?<NetworkProvider run={run}><Desktop/></NetworkProvider>:<Desktop/>))}
 function flash(text:string){
   clearTimeout(timer)
   toast=text
@@ -203,7 +205,7 @@ function Topbar(){
     {storage==='Memory'&&<button onClick={()=>view('settings')}>Unsaved session</button>}
     {bridge&&<button onClick={()=>view('settings')}>MCP · {bridge}</button>}
     <button className={'kernel '+linux} onClick={()=>view(linux==='failed'?'settings':'terminal')}>{(!native||linux!=='ready')&&<i/>}{linux==='ready'?(native?'Debian 64-bit':'Linux preview'):linux==='starting'?'Booting Linux':'Linux stopped'}</button>
-    {native&&<Network run={run} demo={platform.demo}/>}
+    {native&&<Network demo={platform.demo}/>}
     <button aria-label="Search commands" onClick={()=>palette()}><Icon name="search" size={17}/></button>
     <Clock/>
   </header>
@@ -282,9 +284,28 @@ function drag(e:React.PointerEvent){
   if(zoom||innerWidth<=760||(e.target as HTMLElement).closest('button')||e.button!==0)return
   const rect=document.getElementById('window')!.getBoundingClientRect()
   const [dx,dy]=[e.clientX-rect.left,e.clientY-rect.top]
-  const move=(p:PointerEvent)=>void action('ui.window',{action:'move',x:p.clientX-dx,y:p.clientY-dy})
+  // One command per display frame, even if the host queues many pointer events.
+  let frame=0, latest:PointerEvent|undefined
+  const flush=()=>{
+    frame=0
+    if(latest)void action('ui.window',{action:'move',x:latest.clientX-dx,y:latest.clientY-dy})
+    latest=undefined
+  }
+  const move=(p:PointerEvent)=>{
+    if(p.pointerId!==e.pointerId)return
+    latest=p
+    if(!frame)frame=requestAnimationFrame(flush)
+  }
+  const done=(p:PointerEvent)=>{
+    if(p.pointerId!==e.pointerId)return
+    window.removeEventListener('pointermove',move)
+    window.removeEventListener('pointerup',done)
+    window.removeEventListener('pointercancel',done)
+    if(frame){cancelAnimationFrame(frame);flush()}
+  }
   window.addEventListener('pointermove',move)
-  window.addEventListener('pointerup',()=>window.removeEventListener('pointermove',move),{once:true})
+  window.addEventListener('pointerup',done)
+  window.addEventListener('pointercancel',done)
 }
 function Toolbar({item}:{item?:Item}){
   return <div id="toolbar" onPointerDown={drag} onDoubleClick={e=>{if(!(e.target as Element).closest('button'))win('zoom')}}>
@@ -426,19 +447,8 @@ function History(){
   </div>
 }
 function NativeApps(){
-  const [apps,set]=useState<{app:string,title:string,installed:boolean,installable:boolean}[]>([])
-  const refresh=()=>void action('desktop.apps').then(a=>{if(a)set(a)})
-  useEffect(()=>{refresh()},[])
   return <>
-    <div className="between section"><h2>Linux applications</h2><button onClick={refresh}>Refresh list</button></div>
-    <div className="rows">{apps.map(({app,title,installed,installable})=>
-      <button key={app} disabled={!installed&&!installable} onClick={()=>
-        action(installed?'desktop.launch':'desktop.install',{app}).then(result=>{
-          if(result)flash(installed?'Started '+title:'Follow the installer in Terminal, then refresh this list.')
-        })}><Icon name={app==='terminal'?'terminal':'code'}/><strong>{title}</strong>
-        <span>{installed?'Open':installable?'Install…':'Missing'}</span><Icon name="right" size={15}/></button>
-    )}</div>
-    <p>{platform.demo?'App installs and AI sign-in are disabled in this demo.':'Applications run as your Linux user. Use the provider’s own prompts to sign in.'}</p>
+    <Apps key={modal?.kind==='welcome'?'covered':'visible'} run={run} demo={platform.demo}/>
     <div className="controls"><button onClick={()=>action('ui.welcome')}>Show welcome</button>
       <button onClick={()=>action('desktop.screenshot').then(result=>{if(result)flash('Saved '+result.path)})}>Save screenshot</button>
       {!platform.demo&&<button onClick={()=>action('desktop.assist')}>Open assistant</button>}</div>

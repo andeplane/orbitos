@@ -11,7 +11,7 @@ export function desktopHandoff(guest, status, hasMarker) {
   sample.width = 48
   sample.height = 32
   const context = sample.getContext('2d', {willReadFrequently:true})
-  let output = '', desktopSince = 0, painted = 0, timer, closed = false
+  let output = '', desktopSince = 0, painted = 0, timer, closed = false, slow = false
   const start = performance.now()
 
   function dispose() {
@@ -49,7 +49,13 @@ export function desktopHandoff(guest, status, hasMarker) {
   // Do not strand a user behind the splash if they customized the desktop.
   function check() {
     const now = performance.now()
-    if (now-start > 180000 || (desktopSince && now-desktopSince > (hasMarker ? 120000 : 60000))) return reveal()
+    // A loaded host can still be in the kernel after three minutes. Leave
+    // the preview usable and the manual reveal available through a slow boot.
+    if (!slow && !desktopSince && now-start > 120000) {
+      slow = true
+      status('Linux is still starting. You can explore the examples while it loads.')
+    }
+    if (now-start > 600000 || (desktopSince && now-desktopSince > (hasMarker ? 240000 : 90000))) return reveal()
     if (!context || document.hidden || screen.width < 640) return
     context.drawImage(screen, 0, 0, sample.width, sample.height)
     const pixels = context.getImageData(0, 0, sample.width, sample.height).data
@@ -78,10 +84,10 @@ export function desktopHandoff(guest, status, hasMarker) {
 // its own DNS and web requests work.
 export function connectorStatus(state) {
   const [label, action, tip] = ({
-    off: ['Internet off', 'How to fix', 'Copy the command, then choose Shut down below.'],
-    connecting: ['Connecting to helper…', 'Help', 'Keep the connector running. If it cannot connect, choose Shut down below and try again.'],
-    connected: ['Connector connected', 'Details', 'If websites won’t load, check this computer’s connection. To reconnect, first shut down OrbitOS.'],
-    lost: ['Connector disconnected', 'How to fix', 'Save your work and choose Shut down below. Then restart the connector.']
+    off: ['Internet off', 'How to fix', 'Run the command in Terminal on this computer. Keep this tab open.'],
+    connecting: ['Connecting to helper…', 'Help', 'Keep Terminal open while Linux checks the connection.'],
+    connected: ['Connector connected', 'Details', 'Keep Terminal open. If websites won’t load, check this computer’s connection.'],
+    lost: ['Connector disconnected', 'How to fix', 'Restart the connector and follow its link. If needed, shut down and reopen the link.']
   })[state]
   $('network').textContent = label
   $('network-action').textContent = action
@@ -156,21 +162,34 @@ export function setupPower(hasMarker) {
 }
 
 export function fullscreen() {
+  const button = $('desktop-full')
+  const canvas = $('screen')
+  function size(){
+    button.style.setProperty('--bar',Math.min(52,Math.max(29,37*canvas.clientHeight/(canvas.height||900)))+'px')
+    button.style.setProperty('--slot',Math.min(68,Math.max(32,42*canvas.clientWidth/(canvas.width||1440)))+'px')
+  }
+  new ResizeObserver(size).observe(canvas)
+  new MutationObserver(size).observe(canvas,{attributeFilter:['width','height']})
   const update = () => {
     $('immersive').hidden = !document.fullscreenEnabled || !!document.fullscreenElement
-    $('full').hidden = !document.fullscreenEnabled
+    button.hidden = $('full').hidden = !document.fullscreenEnabled
     $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
+    button.title = $('full').textContent
+    button.setAttribute('aria-label',button.title)
+    button.setAttribute('aria-pressed',String(!!document.fullscreenElement))
   }
   async function toggle() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch {
-      // The desktop still occupies the full tab when fullscreen is unavailable.
-      $('immersive').hidden = $('full').hidden = true
+      update()
+      if (!button.hidden) button.title = 'Full screen was blocked. Try your browser’s full screen control.'
+    } finally {
+      if (!$('machine').hidden && !$('machine').inert) canvas.focus({preventScroll:true})
     }
   }
   document.addEventListener('fullscreenchange',update)
-  $('immersive').onclick = $('full').onclick = toggle
+  button.onclick = $('immersive').onclick = $('full').onclick = toggle
   update()
 }

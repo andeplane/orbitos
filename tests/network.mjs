@@ -12,7 +12,8 @@ const origin = 'http://127.0.0.1:8873'
 const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 const snapshot = createCore(seed).state
-const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open']
+const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open',
+  'desktop.apps','desktop.installStatus','desktop.launch','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
   .map(name=>({name,description:name,mutates:false,schema:{properties:{},required:[]}}))
 const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME||process.env.BROWSER_PATH})
 try {
@@ -22,6 +23,18 @@ try {
   page.setDefaultTimeout(8000)
   let opened
   let demo = true, mode = 'offline', retries = 0
+  const titles = {codex:'Codex CLI',claude:'Claude Code',vscode:'Visual Studio Code',cursor:'Cursor',geany:'Geany'}
+  const installed = new Set(['geany'])
+  const installs = [], launches = []
+  let job = {running:false,items:[]}
+  let saved
+  function complete(failed) {
+    job = {running:false,items:job.items.map(({app})=>{
+      if(app===failed)return {app,status:'failed',error:'Package verification failed'}
+      installed.add(app)
+      return {app,status:'installed'}
+    })}
+  }
   await page.route('**/*',route=>{
     const request = route.request()
     const url = new URL(request.url())
@@ -37,6 +50,20 @@ try {
       if (name === 'snapshot.export') return send(snapshot)
       if (name === 'system.status') return send({linux:'ready',storage:'Linux disk',activeTasks:[],revision:snapshot.revision})
       if (name === 'desktop.platform') return send({backend:'native',arch:'x64',demo,firstRun:false})
+      if (name === 'desktop.welcome') return send(true)
+      if (name === 'desktop.personalize') {saved=args;return send({documentId:'survey'})}
+      if (name === 'desktop.apps') return send(Object.entries(titles).map(([app,title])=>({
+        app,title,installed:installed.has(app),installable:app!=='geany',
+        launchable:installed.has(app)&&(!demo||!['codex','claude'].includes(app))
+      })))
+      if (name === 'desktop.installStatus') return send(job)
+      if (name === 'desktop.launch') {launches.push(args.app);return send({started:args.app})}
+      if (name === 'desktop.install'||name === 'desktop.installAll') {
+        installs.push({name,args})
+        const apps = name==='desktop.install' ? [args.app] : args.apps.split(',')
+        job = {running:true,items:apps.map((app,i)=>({app,status:i?'queued':'installing'}))}
+        return send(job)
+      }
       if (name === 'mounts.list') return send([
         {name:'reference',path:'/mnt/host/reference',writable:false},
         {name:'project',path:'/mnt/host/project',writable:true}
@@ -121,8 +148,92 @@ try {
   await toggle.click()
   await inspect('error')
   assert.doesNotMatch(await toggle.innerText(),/connected to internet/i)
+  await page.keyboard.press('Escape')
+  await panel.waitFor({state:'hidden'})
+
+  const welcome = page.locator('form.welcome')
+  const button = name=>welcome.getByRole('button',{name,exact:true})
+  const app = id=>welcome.locator('[data-app="'+id+'"]')
+  async function showRecommendations() {
+    await page.evaluate(()=>window.orbit.run('ui.welcome'))
+    await button('Skip').click()
+    await button('Software developer').click()
+    await button('Continue').click()
+    await button('Build an app prototype').click()
+    await button('Continue').click()
+    await button('OpenAI').click()
+    await button('Anthropic').click()
+    await button('Continue').click()
+    await app('geany').waitFor()
+  }
+  async function recommendationsProof(label) {
+    const overflow = await page.evaluate(()=>['#panel','.welcome','.welcome-scroll','.app-list','.welcome footer']
+      .filter(selector=>{const el=document.querySelector(selector);return el.scrollWidth>el.clientWidth+1}))
+    assert.deepEqual(overflow,[],label+' layout overflow')
+    if(proof)await page.screenshot({path:join(proof,'recommendations-'+label+'.png'),animations:'disabled'})
+  }
+  await showRecommendations()
+  await welcome.getByText('Check unavailable',{exact:true}).waitFor()
+  assert.equal(await button('Install all').isEnabled(),false)
+  await button('Skip all').click()
+  await welcome.waitFor({state:'hidden'})
+  assert.equal(saved,undefined)
+  assert.deepEqual(installs,[])
+
+  mode='offline'
+  await page.reload()
+  await toggle.filter({hasText:/offline/i}).waitFor()
+  await showRecommendations()
+  assert.match(await welcome.innerText(),hint)
+  assert.match(await welcome.innerText(),/computer’s terminal/)
+  assert.equal(await button('Install all').isEnabled(),false)
+  assert.equal(await button('Install Codex CLI').isEnabled(),false)
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height})
+    await recommendationsProof('offline-'+width)
+  }
+  await page.setViewportSize({width:1280,height:720})
+  await button('Open Geany').click()
+  await welcome.getByText('Started Geany.').waitFor()
+  assert.deepEqual(launches,['geany'])
+  mode='online'
+  await button('Check again').click()
+  await welcome.getByText('Network enabled',{exact:true}).waitFor()
+  assert.match(await toggle.innerText(),/connected to internet/i)
+  assert.doesNotMatch(await welcome.innerText(),hint)
+  assert.deepEqual(installs,[],'A verified network must not start installers')
+  await recommendationsProof('online')
+  await button('Install Codex CLI').click()
+  await app('codex').getByText('Installing…',{exact:true}).waitFor()
+  assert.equal(await button('Install all').isEnabled(),false)
+  assert.deepEqual(installs,[{name:'desktop.install',args:{app:'codex'}}])
+  complete()
+  await app('codex').getByText('Installed',{exact:true}).waitFor()
+  assert.equal(await app('codex').getByRole('button').isEnabled(),false)
+  await button('Install all').click()
+  await app('claude').getByText('Installing…',{exact:true}).waitFor()
+  await app('cursor').getByText('Queued',{exact:true}).waitFor()
+  await recommendationsProof('installing')
+  assert.deepEqual(installs[1],{name:'desktop.installAll',args:{apps:'claude,vscode,cursor'}})
+  complete('cursor')
+  await app('cursor').getByText('Package verification failed').waitFor()
+  await button('Open VS Code').waitFor()
+  await recommendationsProof('partial-failure')
+  await button('Retry Cursor').click()
+  await app('cursor').getByText('Installing…',{exact:true}).waitFor()
+  assert.deepEqual(installs[2],{name:'desktop.install',args:{app:'cursor'}})
+  await button('Finish').click()
+  await welcome.waitFor({state:'hidden'})
+  assert.equal(saved.providers,'OpenAI,Anthropic')
+  await page.evaluate(()=>window.orbit.run('ui.view',{view:'settings'}))
+  const cursor = page.locator('#view .rows button').filter({hasText:'Cursor'})
+  await cursor.filter({hasText:'Installing…'}).waitFor()
+  complete()
+  await cursor.filter({hasText:'Open'}).waitFor()
+  assert.equal(installs.length,3)
+  assert.deepEqual(launches,['geany'])
   assert.deepEqual(errors,[])
-  console.log('PASS native network indicator, retry, dismissal, responsive layout and demo-only setup')
+  console.log('PASS network checks, setup skips, single and batch installs, retry and progress after Finish')
 } finally {
   await browser.close()
 }

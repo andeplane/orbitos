@@ -102,13 +102,16 @@ Choose an installed application from `orbit desktop.apps`. For example, launch G
 orbit desktop.launch '{"app":"geany"}'
 ```
 
-To install Codex CLI, open the interactive installer from the desktop.
+Install Codex CLI in the current Linux account and check progress.
 
 ```sh
 orbit desktop.install '{"app":"codex"}'
+orbit desktop.installStatus
 ```
 
-Follow the new terminal's prompts and verify the result with `orbit-install status`. The command response confirms the launch request. Installation and account sign-in are separate steps.
+To install several apps, run `orbit desktop.installAll '{"apps":"vscode,cursor"}'`. Omit the arguments for all four tools. Each batch runs one installer at a time, skips installed tools and continues if a package fails. Wait until `desktop.installStatus` returns `running: false` and inspect the individual items. Failed items include an error message. The latest batch stays available until another starts or the service restarts. Check the command paths with `orbit-install status`.
+
+In the public demo, connect the guest first. Orbit reports `launchable: false` for Codex and Claude Code there. Keep all account sign-ins in a private VM. See [installing coding tools](APPS.md) for package verification and storage details.
 
 ## Script interface
 

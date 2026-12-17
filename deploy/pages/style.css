@@ -12,7 +12,14 @@ button:active:enabled{filter:brightness(.91)}
 summary{font-weight:600;cursor:pointer}
 a{color:#4941a1;text-underline-offset:3px}
 .visually-hidden{position:fixed;top:0;left:0;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-#configure{display:grid;place-items:center;min-height:100dvh;padding:40px 16px;color:white;text-align:center}
+#configure{display:grid;place-items:center;min-height:100dvh;padding:68px 16px 52px;color:white;text-align:center}
+.boot-links{position:absolute;top:14px;left:clamp(10px,2vw,32px);display:flex;align-items:center;gap:clamp(2px,1vw,18px);font-size:14px;font-weight:570}
+.boot-links a{padding:11px 9px;text-decoration:none;color:white;text-shadow:0 1px 5px #121130;border-radius:7px}
+.boot-links a:hover,.boot-links a:focus-visible{background:#17162c63;outline-color:white}
+#update{margin:18px auto 0;max-width:405px;padding:14px 18px 17px;border-radius:12px;background:#151432d9;color:white}
+#update p,#switch-hint{font-size:14px;margin:0 0 10px}
+#switch-hint{color:var(--soft);text-align:center}
+#switch-desktop{background:#f2efff;color:#4535a6}
 .splash{width:min(546px,100%);min-width:0}
 .wordmark{display:flex;align-items:center;justify-content:center;gap:10px;filter:drop-shadow(0 2px 12px #22193d58)}
 .wordmark h1{font-size:clamp(36px,5vw,48px);letter-spacing:-.04em;line-height:1;margin:0}
@@ -21,12 +28,12 @@ a{color:#4941a1;text-underline-offset:3px}
 #immersive{position:absolute;right:16px;top:14px;background:transparent;border:0;display:grid;place-items:center;padding:11px}
 #immersive:hover,#reveal:hover{background:#15132b55}
 #immersive:focus-visible,#reveal:focus-visible{outline-color:white}
-#preview{margin-top:28px;color:var(--ink);background:var(--paper);border-radius:16px;text-align:left;box-shadow:0 14px 40px #100b3536;overflow:hidden}
+#preview{margin-top:28px;color:var(--ink);background:var(--paper);border-radius:16px;text-align:left;box-shadow:0 14px 40px #00000030;overflow:hidden}
 .features,.modes,.features button,.modes button,.run,.example-head,.command,.linked div,.note-edit,.steps li,.controls{display:flex;align-items:center}
 .features{gap:4px;padding:8px;background:#e8e6f6}
 .features button,.modes button,.run{border:0;justify-content:center;gap:7px;color:var(--soft);background:transparent;padding:11px 8px;flex:auto;min-height:40px}
 .features button:hover,.modes button:hover{color:var(--accent);background:#ffffff85}
-.features button[aria-pressed=true],.modes button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 2px 5px #2b1d6720}
+.features button[aria-pressed=true],.modes button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 2px 5px #00000018}
 .example{padding:20px 24px 12px;min-height:246px}
 .example-head{justify-content:space-between;gap:6px;min-height:36px}
 .example h2{margin:0;font-size:20px;font-weight:680;line-height:1.22;letter-spacing:-.025em}
@@ -102,6 +109,12 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #machine[inert]{visibility:hidden}
 #viewport,#screen{display:block;width:100%;height:100%;margin:0;border:0;padding:0}
 #screen{object-fit:fill;outline:none;touch-action:none;user-select:none}
+/* The browser owns the full-screen gesture. Reserve its space in #bar inside the VM. */
+#desktop-full{position:absolute;top:0;right:0;width:var(--slot,40px);height:var(--bar,37px);background:#1f1e40;color:white;display:grid;place-items:center;padding:0;border:0;border-radius:0;z-index:2}
+#desktop-full svg{width:min(55%,23px);height:min(60%,23px)}
+#desktop-full:hover,#desktop-full:focus-visible{background:#51478c;outline-offset:-3px;outline-color:white}
+#desktop-full[aria-pressed="true"] .enter,#desktop-full[aria-pressed="false"] .leave{display:none}
+#desktop-full.legacy{right:50%;transform:translateX(50%);border-radius:0 0 7px 7px;background:#211e42eb}
 #power{width:min(382px,94vw);max-height:calc(100dvh - 28px);overflow:auto;border:0;border-radius:16px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 14px 50px #100b3540}
 #power::backdrop{background:#13102e70}
 #power form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -110,6 +123,8 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #network-help summary{text-align:center;line-height:1.5;padding:11px 0}
 #network{color:var(--ink)}
 @media(max-width:540px){
+  .boot-links{top:7px;left:4px;font-size:13px}
+  .boot-links a{padding-inline:7px}
   .features button{padding:10px 4px;font-size:13px;gap:5px}
   .features{padding:6px;gap:0}
   .example{padding:16px;min-height:254px}
@@ -133,7 +148,7 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
   .features button,.modes button{padding-inline:6px}
 }
 @media(max-height:700px){
-  #configure{padding-block:24px}
+  #configure{padding-block:58px 20px}
   .wordmark h1{font-size:34px}
   .wordmark svg{width:48px;height:48px}
   #intro,#preview,progress{margin-top:14px}
@@ -141,7 +156,8 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 }
 @media(min-width:720px) and (max-height:560px){
   .splash:has(#preview:not([hidden])){width:min(960px,100%);display:grid;grid-template-columns:minmax(195px,1fr) minmax(450px,1.65fr);grid-template-rows:1fr auto auto auto 1fr;align-items:end;gap:0 22px}
-  #configure{padding:12px 54px 12px 16px}
+  #configure{padding:54px 16px 12px}
+  .boot-links{top:4px}
   #preview{grid-area:1/2/6/3;margin:0;align-self:center}
   #intro{grid-row:2}
   #immersive{top:6px;right:4px}

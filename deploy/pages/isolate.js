@@ -1,5 +1,8 @@
 // GitHub Pages cannot set per-project HTTP headers. Only wrap requests in
 // this project's scope. Never cache responses or proxy other origins.
+import {routePairing} from './pairing.js'
+
+self.addEventListener('message', routePairing)
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
 self.addEventListener('fetch', event => {
@@ -7,7 +10,12 @@ self.addEventListener('fetch', event => {
   if (!request.url.startsWith(self.registration.scope) || request.method !== 'GET') return
   event.respondWith((async () => {
     const boot = ['document','style','script'].includes(request.destination)
-    const response = await fetch(request, boot ? {cache:'no-cache'} : {})
+    let response = await fetch(request, boot ? {cache:'no-cache'} : {})
+    // A single transient 503 for a module otherwise cancels the entire boot.
+    if (boot && [502,503,504].includes(response.status)) {
+      await new Promise(resolve=>setTimeout(resolve,500))
+      response = await fetch(request,{cache:'reload'})
+    }
     if (response.status === 0 || response.redirected) return response
     const headers = new Headers(response.headers)
     headers.set('Cross-Origin-Opener-Policy','same-origin')

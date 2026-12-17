@@ -1,8 +1,14 @@
 import { createServer } from 'node:http'
-import { createReadStream } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createReadStream, readFileSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+const sdkView = '/sdk/packages/io/display/src/view.js'
+// Keep this guard in sync with the Pages build. The adapter uses the SDK's
+// framebuffer layout and must be reviewed when Tidemark changes its reader.
+const viewDigest = '8b0d14dbba3c2d7e40c198f5d11977c7ac2c6d0908925f40b13f9b997bbbf9a7'
 
 const assets = new Map([
   ['/', 'index.html'],
@@ -27,6 +33,9 @@ const mime = {
 
 export function serve(port = 8871, { directory, arch = 'amd64', relay = false } = {}) {
   if (!['amd64', 'arm64'].includes(arch)) throw new Error('Choose amd64 or arm64')
+  const original = new URL('node_modules/@tidemarksh' + sdkView, import.meta.url)
+  if (createHash('sha256').update(readFileSync(original)).digest('hex') !== viewDigest)
+    throw new Error('Review OrbitOS display adapter for changed Tidemark SDK')
   const diskName = 'debian-13-generic-' + arch + '.qcow2'
   const media = directory ? new Map([
     ['/media/disk', join(directory, diskName)],
@@ -52,7 +61,7 @@ export function serve(port = 8871, { directory, arch = 'amd64', relay = false } 
     let file = assets.get(path)
     if (/^\/sdk\/(modules|packages)\/[\w./-]+$/.test(path) &&
         !path.split('/').some(part => part.startsWith('.'))) {
-      file = 'node_modules/@tidemarksh' + path
+      file = path === sdkView ? 'screen.js' : 'node_modules/@tidemarksh' + path
     }
     if (!file && !media.has(path)) return end(404)
     const url = media.has(path) ? pathToFileURL(media.get(path)) : new URL(file, import.meta.url)

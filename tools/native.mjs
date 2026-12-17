@@ -158,6 +158,41 @@ register('desktop.personalize','Set local preferences and open a linked workspac
     }finally{saving=false}
   })
 const installers=['codex','claude','vscode','cursor']
+const localInstaller=fileURLToPath(new URL('../deploy/apps/orbit-install',import.meta.url))
+const installer=existsSync(localInstaller)?localInstaller:'/usr/local/bin/orbit-install'
+const canLaunch=app=>!demo||!['codex','claude'].includes(app)
+const installation={running:false,items:[]}
+const installStatus=()=>structuredClone(installation)
+async function installQueue(){
+  try{
+    for(const item of installation.items){
+      if(item.status==='installed')continue
+      item.status='installing'
+      try{
+        // No interactive shell, sudo, inherited credentials, user-defined URLs or flags.
+        await exec(installer,[item.app],{cwd:home,timeout:45*60*1000,maxBuffer:16384,
+          env:{HOME:home,PATH:'/usr/bin:/bin',LANG:'C.UTF-8'}})
+        if(!installed(apps[item.app][0]))throw Error('Missing launcher')
+        item.status='installed'
+      }catch(error){
+        item.status='failed'
+        // The helper reports short, fixed errors. Never forward arbitrary process output.
+        const message=error.stderr?.trim().match(/^orbit-install: ([A-Za-z0-9 .,_()-]{1,180})$/)
+        item.error=message?.[1]||(error.killed?'Install timed out. Retry when connected.':
+          'Install failed. Check the Linux connection and free space, then retry.')
+      }
+    }
+  }finally{installation.running=false}
+}
+function startInstall(names){
+  if(installation.running)throw Error('An installation is already in progress.')
+  if(!names.length||names.length>installers.length||new Set(names).size!==names.length||
+      names.some(app=>!installers.includes(app)))throw Error('Choose one or more distinct supported apps.')
+  installation.items=names.map(app=>({app,status:installed(apps[app][0])?'installed':'queued'}))
+  installation.running=true
+  void installQueue()
+  return installStatus()
+}
 register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
   atomic(welcomed,'done\n')
   return true
@@ -176,18 +211,22 @@ register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screensho
   return {path:stdout.trim()}
 })
 register('desktop.apps','List native Linux applications and available installers.',{},[],()=>
-  Object.entries(apps).map(([app,[exe,title]])=>({app,title,installed:installed(exe),installable:!demo&&installers.includes(app)})),false)
+  Object.entries(apps).map(([app,[exe,title]])=>({app,title,installed:installed(exe),
+    installable:installers.includes(app),launchable:canLaunch(app)})),false)
 register('desktop.launch','Launch a native Linux application.',appSchema,['app'],({app})=>{
   const [exe,title]=apps[app]
+  if(!canLaunch(app))throw Error('Use a private VM to launch and sign in to coding assistants.')
   if(!installed(exe))throw Error('Install '+title+' first')
   if(['codex','claude'].includes(app))return launch('xfce4-terminal',['--execute',exe])
   return launch(exe,['files','vscode','cursor'].includes(app)?[project]:[])
 })
-register('desktop.install','Open the requested installer in an interactive terminal.',
-  {app:{type:'string',enum:installers}},['app'],({app})=>{
-    if(demo)throw Error('App installers are disabled in this demo. Use the local launcher or a native VM.')
-    return launch('xfce4-terminal',['--hold','--execute','orbit-install',app])
-  })
+register('desktop.install','Install a verified app for this Linux account. Follow desktop.installStatus.',
+  {app:{type:'string',enum:installers}},['app'],({app})=>startInstall([app]))
+register('desktop.installAll','Install all missing apps, or a comma-separated selection, one at a time.',
+  {apps:{type:'string',description:'Optional comma-separated list of codex,claude,vscode,cursor'}},[],
+  ({apps})=>startInstall(apps===undefined?installers:apps.split(',',installers.length+1)))
+register('desktop.installStatus','Read this session’s most recent installation and any per-app errors.',
+  {},[],installStatus,false)
 register('desktop.platform','Identify the running system and workspace paths.',{},[],()=>({
   arch:arch(),kernel:release(),project,files,backend:'native',demo,profile:currentProfile(),firstRun:!existsSync(welcomed)
 }),false)

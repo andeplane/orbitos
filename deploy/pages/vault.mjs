@@ -29,7 +29,8 @@ function metadata(record) {
   requireValid(typeof name === 'string' && name.trim() && name.length <= 255 && !control.test(name),
     'Invalid machine name.')
   // Never import application preferences, credentials or an arbitrary URL.
-  return { uuid, directory, name, version, arch, ...(record.hostfs===true ? {hostfs:true,workspace:true} : {}) }
+  return { uuid, directory, name, version, arch, ...(record.hostfs===true ? {hostfs:true,workspace:true} : {}),
+    ...(record.desktop===2 ? {desktop:2} : {}) }
 }
 
 function validSegment(name) {

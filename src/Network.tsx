@@ -1,10 +1,21 @@
-import {useCallback,useEffect,useRef,useState} from 'react'
+import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react'
+import type {ReactNode} from 'react'
 import {Icon} from './Icon'
 import type {Run} from './types'
 
 type Result = {online:boolean,checkedAt:number}
+type Connection = {result?:Result|null,checking:boolean,probe:(refresh?:boolean)=>Promise<void>}
+const NetworkContext = createContext<Connection|null>(null)
 
-export function Network({run,demo}:{run:Run,demo:boolean}){
+export function useNetwork(){
+  const connection=useContext(NetworkContext)
+  if(!connection)throw Error('Missing desktop network service')
+  return connection
+}
+
+// The menu and installer use the same Linux HTTPS probe. A host connection
+// or a successful connector launch alone is insufficient evidence.
+export function NetworkProvider({run,children}:{run:Run,children:ReactNode}){
   const [result,setResult]=useState<Result|null>()
   const [checking,setChecking]=useState(false)
   const busy=useRef(false)
@@ -37,6 +48,11 @@ export function Network({run,demo}:{run:Run,demo:boolean}){
       document.removeEventListener('visibilitychange',check)
     }
   },[probe])
+  return <NetworkContext.Provider value={{result,checking,probe}}>{children}</NetworkContext.Provider>
+}
+
+export function Network({demo}:{demo:boolean}){
+  const {result,checking,probe}=useNetwork()
 
   const label=result===undefined?'Checking internet…':result===null?'Check unavailable':
     result.online?'Connected to internet':'Offline'
@@ -62,10 +78,10 @@ export function Network({run,demo}:{run:Run,demo:boolean}){
         result&&<>
           <p>Linux couldn’t reach Debian. The site may be temporarily unavailable.</p>
           {demo?<ol>
-            <li>Save your work. Press <strong>Ctrl+Alt+M</strong> (Control+Option+M on Mac) and select <strong>Shut down</strong>.</li>
-            <li>Run this in Terminal on your computer, outside OrbitOS, with Node.js 22 or newer.
+            <li>Run this in your computer’s terminal, outside OrbitOS, with Node.js 22 or newer.
               <code>npx orbitos-connect</code></li>
-            <li>Allow local network access in Chrome if asked. Leave Terminal open.</li>
+            <li>Keep the command running and allow local network access in Chrome when prompted.</li>
+            <li>If Linux stays offline, save your work. Press <strong>Ctrl+Alt+M</strong> (Control+Option+M on Mac), choose <strong>Shut down</strong>, then reopen the connector link.</li>
           </ol>:<p>Check your network connection. If you’re using a virtual machine, make sure its network adapter is connected.</p>}
         </>}
       <div className="between internet-footer">

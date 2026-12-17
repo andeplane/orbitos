@@ -1,0 +1,87 @@
+<h1>Run OrbitOS in Docker</h1>
+<p>Use Docker when you want to close the viewing tab and come back to a running desktop. Xfce, Firefox ESR, Geany and the OrbitOS service run together in a Debian 13 container. Your browser displays that session through noVNC. Work can continue while the container, Docker engine and host computer stay running.</p>
+
+<h2 id="choose">Choose the right container</h2>
+<ul>
+  <li><strong>Full desktop</strong> uses <code>compose.desktop.yaml</code> on port 6080. Follow the steps below to open OrbitOS, run a task and keep its result.</li>
+  <li><strong>Developer workspace</strong> uses <code>compose.dev.yaml</code> on port 8443. <a href="#ide">Start the IDE</a> if you want code-server with Codex CLI and Claude Code already installed.</li>
+  <li><strong>Portable preview</strong> uses the default <code>compose.yaml</code> on port 8080. Running <code>docker compose up</code> without a file selection starts this separate web app.</li>
+</ul>
+<p>The desktop shares the Docker engine’s Linux kernel. Choose the <a href="../vmware/">VMware guide</a> for a Debian guest with its own kernel and administrator access, or <a href="../browser/">run Linux in a browser tab</a> without Docker.</p>
+
+<h2 id="start">Start the desktop</h2>
+<p>Use a 64-bit Linux Docker engine or Docker Desktop set to Linux containers, with the <code>docker compose</code> command available. Start Docker first. The initial build needs internet access to fetch the Debian image and packages. The repository includes the compiled desktop.</p>
+<p>If you already have the source, open a terminal in the folder containing <code>compose.desktop.yaml</code>. Otherwise, get a copy with Git.</p>
+<pre><code>git clone https://github.com/andeplane/orbitos.git
+cd orbitos</code></pre>
+<p>Run these commands on the host computer.</p>
+<pre><code>docker compose version
+docker compose -f compose.desktop.yaml up -d --build
+docker compose -f compose.desktop.yaml ps</code></pre>
+<p>Wait for <code>desktop</code> to report <code>healthy</code>. The health check contacts the native service and the noVNC web server. Retrieve the password in a private terminal.</p>
+<pre><code>docker compose -f compose.desktop.yaml exec desktop orbit-password</code></pre>
+<p>Open <a href="http://127.0.0.1:6080/vnc.html?autoconnect=1&amp;resize=remote">the local desktop viewer</a> on the same computer and enter the generated password. If Xfce asks for a panel layout, choose the default. Firefox opens OrbitOS. Choose <strong>Skip all</strong> in Welcome to explore the sample workspace.</p>
+<p>The viewer uses HTTP over IPv4 loopback. Classic VNC uses an eight-character password and this connection has no transport encryption. Keep port 6080 private and keep the password out of logs and screenshots.</p>
+
+<h2 id="check">Run a task and see its result</h2>
+<p>Inside the viewer, open <strong>Xfce Terminal</strong>. Check the Linux account and ask the native service to open Geany.</p>
+<pre><code>id
+orbit desktop.platform
+orbit desktop.launch '{"app":"geany"}'</code></pre>
+<p>You should see <code>uid=1000(orbit)</code>, a platform response with <code>"backend":"native"</code> and a separate Geany window. Now use the host terminal to inspect the sample task.</p>
+<pre><code>docker compose -f compose.desktop.yaml exec desktop orbit object.get '{"id":"probe"}'</code></pre>
+<p>The original <strong>Capture Linux details</strong> task reads system information and writes it to the <strong>Machine report</strong> note. If those are the steps you expect, run it and read the saved note.</p>
+<pre><code>docker compose -f compose.desktop.yaml exec desktop orbit task.run '{"id":"probe","restart":true}'
+docker compose -f compose.desktop.yaml exec desktop orbit object.get '{"id":"machine"}'</code></pre>
+<p>The note should contain the kernel version and Linux user information. Open <strong>Getting started</strong> in OrbitOS to see the same linked report. Closing the noVNC tab leaves the session running. Logging out of Xfce ends the desktop container.</p>
+
+<h2 id="apps">Add coding tools</h2>
+<p>In Xfce Terminal, run <code>orbit-install status</code> to see which clients are present. To install one under <code>~/.local</code>, choose the command for that client.</p>
+<ul>
+  <li><strong>Codex CLI</strong> — run <code>orbit-install codex</code>, then <code>codex</code> in your project folder.</li>
+  <li><strong>Claude Code</strong> — run <code>orbit-install claude</code>, then <code>claude</code> in your project folder.</li>
+</ul>
+<p>Follow the provider’s sign-in prompts. See <a href="../agents/">working with agents</a> before giving a client access to files or commands.</p>
+<p>The desktop runs without sudo. The VS Code and Cursor system installers require an administrator account. The supplied Compose configuration mounts the home volume and publishes only the local viewer. It grants no access to host folders or the Docker socket. Programs in the session share its home directory and can use its network.</p>
+
+<h2 id="data">Keep your work</h2>
+<p>The named volume <code>home</code> is mounted at <code>/home/orbit</code>. It retains the workspace database in <code>~/.local/share/orbitos/workspace.json</code>, files under <code>~/Orbit</code>, the Firefox profile, user-installed tools and the VNC password. Protect the volume like a signed-in account.</p>
+<p>To export the Orbit objects, references and history to a timestamped JSON file, run this in a macOS or Linux host terminal while the desktop is running.</p>
+<pre><code>docker compose -f compose.desktop.yaml exec -T desktop orbit snapshot.export &gt; "orbit-$(date +%Y%m%d-%H%M%S).json"</code></pre>
+<p>Back up ordinary project files separately. A workspace snapshot excludes those files, the Firefox profile and installed applications. The IDE, browser VM and Docker desktop each keep their own data.</p>
+
+<h2 id="stop">Stop and return</h2>
+<p>Save open documents and let running tasks finish. Stop the desktop from the host.</p>
+<pre><code>docker compose -f compose.desktop.yaml down</code></pre>
+<p>This ends running processes and keeps the volume. Avoid <code>down -v</code>, which deletes the volume. To return, use the same Compose project and reopen the viewer.</p>
+<pre><code>docker compose -f compose.desktop.yaml up -d
+docker compose -f compose.desktop.yaml exec desktop orbit-password</code></pre>
+<p>After changing the image or desktop source, use <code>up -d --build</code> again. If a task was interrupted, inspect its saved steps and any files it changed before rerunning it.</p>
+
+<h2 id="ide">Start the separate developer IDE</h2>
+<p>For a terminal and editor without the Xfce desktop, launch the developer container from the repository root.</p>
+<pre><code>docker compose -f compose.dev.yaml up -d --build
+docker compose -f compose.dev.yaml ps
+docker compose -f compose.dev.yaml exec dev orbit-password</code></pre>
+<p>Open <a href="http://127.0.0.1:8443/">code-server on this computer</a> with its own password. The URL uses HTTP even on port 8443. Choose <strong>Terminal → New Terminal</strong> and check the bundled clients.</p>
+<pre><code>pwd
+codex --version
+claude --version
+orbit object.list</code></pre>
+<p>The project starts in <code>/home/coder/project</code>. This container’s <code>orbit</code> command uses a headless workspace in <code>orbit.json</code>. Its Linux task steps use the optional 32-bit preview guest. To use those steps from a fresh checkout, run <code>python3 tools/fetch-preview.py</code> on the host before building the IDE. See the <a href="https://github.com/andeplane/orbitos/blob/main/DEV.md">developer guide</a> for snapshot transfer.</p>
+<p>Stop the IDE with <code>docker compose -f compose.dev.yaml down</code>. Its own named volume retains <code>/home/coder</code>.</p>
+
+<h2 id="help">Troubleshoot startup</h2>
+<h3>The viewer does not open</h3>
+<p>Check that Docker is running locally and port 6080 is available. Inspect the service status and the last startup messages.</p>
+<pre><code>docker compose -f compose.desktop.yaml ps -a
+docker compose -f compose.desktop.yaml logs --tail=60 desktop</code></pre>
+<p>If the password file is missing during startup, wait for the desktop to become healthy and run <code>orbit-password</code> through Compose again. The IDE password belongs to a different service.</p>
+<h3>Xfce is visible but OrbitOS is closed</h3>
+<p>Run <code>orbit desktop.open</code> in Xfce Terminal to request a fresh Firefox session. If the service is stopped, return to the host and run the desktop startup command again.</p>
+<h3>The workspace looks empty</h3>
+<p>Check the Compose file and project name before creating anything new. The desktop uses the project name <code>orbit-desktop</code> by default. A different project name can select a new volume. Keep the original volume until you have recovered your work.</p>
+
+<h2 id="checks">What was tested</h2>
+<p>The <a href="https://github.com/andeplane/orbitos/blob/main/VERIFICATION.md">test record</a> covers Xfce, Firefox, Geany, CLI discovery of the paired desktop, password generation, the noVNC HTTP response and a task result surviving container recreation. Interactive browser control through noVNC remains unverified. The separate developer image passed workbench, CLI and persistence checks on x86-64 Linux. Provider sign-in and live model calls were outside those checks.</p>
+<p>See the <a href="https://github.com/andeplane/orbitos/blob/main/compose.desktop.yaml">desktop Compose file</a>, <a href="https://github.com/andeplane/orbitos/blob/main/deploy/desktop/start">startup script</a> and <a href="../">documentation index</a>.</p>

@@ -1,6 +1,6 @@
 # OrbitOS
 
-[**Start the 64-bit browser demo**](https://andeplane.github.io/orbitos/) · [Releases and source archives](https://github.com/andeplane/orbitos/releases) · [How the disk works](BROWSER.md)
+[**Start the 64-bit browser demo**](https://andeplane.github.io/orbitos/) · [Read the manual](https://andeplane.github.io/orbitos/docs/) · [Run it yourself](https://andeplane.github.io/orbitos/docs/run/) · [Releases and source archives](https://github.com/andeplane/orbitos/releases) · [How the disk works](BROWSER.md)
 
 OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on the same objects. A Linux command can switch the visible chart to a table, edit a shared note or run a task and inspect its results.
 
@@ -10,7 +10,7 @@ Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically a
 
 Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
 
-During startup, switch a chart to a table, change a note used in two documents or run a two-step task. These examples use temporary sample data. Click the full-screen icon to hide the browser. After startup the desktop fills the tab. Press **Ctrl+Alt+M** (Control+Option+M on Mac) or tap with three fingers for power and display options.
+During startup, switch a chart to a table, change a note used in two documents or run a two-step task. These examples use temporary sample data. Click the full-screen icon on the boot screen or the right side of the desktop bar to hide the browser controls. After startup the desktop fills the tab. Press **Ctrl+Alt+M** (Control+Option+M on Mac) or tap with three fingers for power and display options.
 
 ## Make it yours
 
@@ -24,21 +24,21 @@ Open **Welcome** again to change the setup. Repeating your answers reopens the s
 
 ## Start with internet
 
-Shut down any running OrbitOS tab first. With Node.js 22 or newer, run this in **your computer's terminal**.
+Leave the desktop running. With Node.js 22 or newer, run this in **your computer's terminal**.
 
 ```sh
 npx orbitos-connect
 ```
 
-Allow local network access if Chrome asks. Use the same browser profile to reopen your saved Pages disk. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
+Allow local network access if Chrome asks. Use the same browser profile. If a desktop is already running, the new tab connects it and tells you when to switch back. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
 
-On a new disk, the green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. Older disks keep their original desktop. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
+On the final Welcome step, **Network enabled** unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
 
 The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 
 ## Share local folders
 
-From your Mac or Linux terminal with Node 22+ and Python 3.9+, select folders individually. Run the example from a directory containing `docs` and `src`.
+Shut down OrbitOS before changing folder access. From your Mac or Linux terminal with Node 22+ and Python 3.9+, select folders individually. Run the example from a directory containing `docs` and `src`.
 
 ```sh
 npx orbitos-connect --mount reference=./docs --mount-rw project=./src
@@ -52,7 +52,7 @@ Agents can discover the grants with `orbit mounts.list` and open one with `orbit
 
 For a separate VM with your own user account, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
 
-For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo disables installers and sign-in, including when a relay is attached.
+For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo permits user-local installs. Launching Codex and Claude from the demo UI stays disabled. Keep personal accounts out of the shared Pages origin.
 
 ## Choose where Linux runs
 

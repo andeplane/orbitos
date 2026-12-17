@@ -90,11 +90,11 @@ test "$(cat "$HOME/started")" = "$HOME/Orbit"
 SESSION
 touch /etc/orbitos-demo
 runuser -u tester -- /usr/local/bin/orbit-install status
-if runuser -u tester -- /usr/local/bin/orbit-install codex; then exit 1; fi
+if runuser -u tester -- /usr/local/bin/orbit-install invalid; then exit 1; fi
 runuser -u tester -- python3 - <<'PY'
 import pexpect
 run = pexpect.spawn('/usr/local/bin/orbit-assist', ['codex'], encoding='utf8', timeout=8)
-run.expect_exact('This offline demo cannot install')
+run.expect_exact('Use a private OrbitOS VM')
 run.sendline('')
 run.expect(pexpect.EOF)
 PY

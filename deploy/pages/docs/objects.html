@@ -1,0 +1,87 @@
+<h1>Objects, documents and tasks</h1>
+<p>Open <strong>Aurora field notes</strong> and <strong>Night shift brief</strong> in the starter workspace. Both show the same forecast, <strong>Observation window</strong>. A change to that note reaches both documents because they each store its ID. The same sky readings can appear as a table in one moment and a chart in the next.</p>
+<p>Try the commands below in Xfce Terminal on a <a href="../vmware/">Debian VM</a> or the <a href="../docker/">Docker desktop</a>. In the workspace you can also press <strong>F3</strong>, choose the command by name and enter the JSON inside the single quotes. The <a href="../agents/">agent guide</a> covers the available command interfaces.</p>
+
+<h2 id="inspect">Follow a shared observation</h2>
+<pre><code>orbit object.get '{"id":"survey"}'
+orbit object.resolve '{"id":"survey","depth":1}'
+orbit object.backlinks '{"id":"outlook"}'</code></pre>
+<ol>
+  <li><code>object.get</code> returns the document itself. Its <code>refs</code> array names <code>sky</code>, <code>outlook</code> and <code>check</code>, in that order.</li>
+  <li><code>object.resolve</code> adds a <code>linked</code> array with each referenced object’s current contents. Read the second entry to see the forecast.</li>
+  <li><code>object.backlinks</code> looks in the opposite direction. In the original workspace, two documents and one task refer directly to <code>outlook</code>. Their IDs are <code>survey</code>, <code>plan</code> and <code>check</code>.</li>
+</ol>
+<p>In the desktop, open the note and look under <strong>Referenced by</strong>. Select a title to follow a link back to its source. Open <strong>Object graph</strong> for the wider picture.</p>
+
+<h2 id="types">Choose an object type</h2>
+<p>Every object has a permanent <code>id</code> and <code>type</code>. You can edit its title, text body, named fields and ordered references. Give a new object a type and a nonblank title. Omit the ID to generate one, or choose a unique ID of 1 to 128 letters from A to Z, digits, underscores or hyphens. Both uppercase and lowercase letters work.</p>
+<ul>
+  <li>A <strong>document</strong> combines introductory text with linked objects in reading order. <code>plan</code> brings together the forecast, readings and camera settings.</li>
+  <li>A <strong>note</strong> holds text you may want to reuse independently. The starter script <code>hello</code> is also a note. Open it in the code editor to read its source.</li>
+  <li>A <strong>record</strong> groups named values. The <code>kit</code> record stores camera settings in <code>fields</code>. Field values can be strings, numbers or booleans.</li>
+  <li>A <strong>table</strong> stores <code>rows</code>, an array of objects whose keys name the columns. Cells also accept <code>null</code>. Use numbers for values you want to plot. Switching views leaves the rows intact.</li>
+  <li>A <strong>task</strong> stores an ordered command plan, its progress and the results of previous steps. Open <code>check</code> to see how a task reads the same objects you just explored.</li>
+</ul>
+<pre><code>orbit object.get '{"id":"kit"}'
+orbit object.get '{"id":"sky"}'
+orbit object.list '{"type":"task","status":"todo"}'
+orbit object.list '{"search":"Tromsø"}'</code></pre>
+<p>Search matches text in the ID, title, body, fields and rows without regard to case. A document that only links to a matching note can be found through the note’s backlinks.</p>
+
+<h2 id="compose">Build two documents around one note</h2>
+<p>This exercise creates its own objects so you can leave the starter data intact. Run the search first. If any of the example IDs already exist, use a fresh workspace or change those IDs throughout the exercise. Stop if a creation command fails.</p>
+<pre><code>orbit object.list '{"search":"manual-"}'</code></pre>
+<h3>Create the note and the first document</h3>
+<pre><code>orbit object.create '{"id":"manual-meeting","type":"note","title":"Meeting point","body":"Meet at the pier at 21:00."}'
+orbit object.create '{"id":"manual-brief","type":"document","title":"Crew briefing","body":"Bring a headlamp.","refs":["manual-meeting"]}'</code></pre>
+<p>Creating the note first gives the document a valid target. Open <strong>Crew briefing</strong> to see the meeting instructions beside the document’s own text.</p>
+<h3>Add a reference to an existing document</h3>
+<pre><code>orbit object.create '{"id":"manual-log","type":"document","title":"Night log","body":"Record the first sighting here."}'
+orbit object.link '{"id":"manual-log","target":"manual-meeting"}'
+orbit object.backlinks '{"id":"manual-meeting"}'</code></pre>
+<p>The source is <code>id</code> and the destination is <code>target</code>. Linking the same pair again leaves a single reference. Both documents should now appear in the result.</p>
+<h3>Move the meeting once</h3>
+<pre><code>orbit object.update '{"id":"manual-meeting","body":"Meet by the lighthouse at 21:30."}'
+orbit object.resolve '{"id":"manual-brief","depth":1}'
+orbit object.resolve '{"id":"manual-log","depth":1}'</code></pre>
+<p>Look for the lighthouse in <code>linked[0].body</code> in both results. Each document still has its own original body. If the night log needs to preserve the original arrangement as a historical fact, write that fact into its own body or reference a separate dated note. A live link always follows the current object.</p>
+
+<h2 id="references">Edit links and structured values safely</h2>
+<p>An update preserves omitted properties. If you supply <code>fields</code>, <code>refs</code>, <code>rows</code> or <code>steps</code>, the supplied value replaces that entire property. Read the current object before editing one row or field. For a single link, use <code>object.link</code> or <code>object.unlink</code> to leave other links alone.</p>
+<pre><code>orbit object.unlink '{"id":"manual-log","target":"manual-meeting"}'
+orbit object.backlinks '{"id":"manual-meeting"}'
+orbit object.link '{"id":"manual-log","target":"manual-meeting"}'</code></pre>
+<p>After the unlink, the briefing still points to the note. The last command reconnects the log. OrbitOS rejects deletion of an object with incoming references. Check its backlinks and decide what each referring object should contain before deleting anything.</p>
+<p>References must be unique within their source and point to existing objects. An object cannot link to itself. Longer cycles are possible. When following links, <code>object.resolve</code> defaults to two levels and accepts a depth from 0 to 8. It follows at most 256 references in one call. A second visit to an ID returns a short entry marked <code>repeated</code>. A <code>truncated</code> flag marks an object with links left to explore. Fetch that ID separately for more detail.</p>
+
+<h2 id="tasks">Turn a check into a repeatable task</h2>
+<p>Save a task that reads the current meeting point and lists the objects that depend on it. The dash tells the native CLI to read one JSON object from standard input. In F3, paste just the JSON into <code>object.create</code>.</p>
+<pre><code>orbit object.create - &lt;&lt;'JSON'
+{
+  "id": "manual-check",
+  "type": "task",
+  "title": "Check meeting instructions",
+  "steps": [
+    {"name": "object.get", "args": {"id": "manual-meeting"}},
+    {"name": "object.backlinks", "args": {"id": "manual-meeting"}}
+  ]
+}
+JSON</code></pre>
+<p>Each step names a command and its own arguments. The runner executes them in order. It saves each return value separately. If a later command needs an ID generated by an earlier one, have a script or agent read the first result and construct the next request.</p>
+<pre><code>orbit object.get '{"id":"manual-check"}'
+orbit task.run '{"id":"manual-check"}'
+orbit object.get '{"id":"manual-check"}'</code></pre>
+<p>Expect <code>status</code> to be <code>done</code> and <code>cursor</code> to be <code>2</code>. The first result holds the note as it was when the step ran. The second contains the two documents. The task itself has no <code>refs</code>. Mentioning an ID in a step argument creates no backlink. Add an explicit link if you want the task to appear under <strong>Referenced by</strong>.</p>
+<p>Even a task made of read commands writes progress and results. A saved result can become stale, and long results are shortened after 16,000 characters of serialized JSON. Read the source object again when you need the complete current value.</p>
+<h3>Repeat, pause or recover</h3>
+<ul>
+  <li>To repeat this completed check, run <code>orbit task.run '{"id":"manual-check","restart":true}'</code>. This resets progress and saved results. Effects of earlier runs remain.</li>
+  <li>For a longer task, choose <strong>Pause</strong> while it runs. The current step finishes first. If work remains, the task returns to <code>todo</code> and retains its cursor. Run it again without <code>restart</code> to continue.</li>
+  <li>When a step fails, inspect the <code>blocked</code> task. The cursor is the zero-based index of the failed step. Read <code>results[cursor].error</code>, check for partial effects and correct the cause before resuming. A lost connection also warrants a fresh read before another attempt.</li>
+</ul>
+<p>Check <code>taskCommands</code> and <code>requiresShellGrant</code> in <code>orbit system.status</code> before designing a plan. Review every step of an imported task. Running a task containing <code>linux.run</code> or <code>linux.import</code> requires an explicit shell grant for that run.</p>
+
+<h2 id="history">Check history and save a copy</h2>
+<pre><code>orbit history.list '{"limit":5}'</code></pre>
+<p>History shows recent changes across the workspace, newest first. A single task run can produce several entries. Undo applies to the latest available object edit across the workspace. It cannot reverse a shell command or a file write. Pause running tasks before undoing an edit or importing a snapshot.</p>
+<p>Use <strong>System</strong> to export a JSON workspace backup before moving to another machine. It includes objects, relationships, task results and history. Keep Linux files separately. Import replaces the destination workspace and clears its undo stack, so export the destination first if you need to keep its contents.</p>

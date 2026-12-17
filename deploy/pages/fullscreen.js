@@ -43,14 +43,17 @@ export function setupFullscreen(machine, button) {
 
 // Virtio advertises this mode to Linux. The canvas stays edge to edge while
 // Linux switches modes. Tidemark maps each axis from its full bounding box.
-export function fitGuestDisplay(canvas, guest) {
+export function fitGuestDisplay(canvas, guest, quality) {
   const viewport = canvas.parentElement
   let timer, lastWidth, lastHeight
+  const preference = 'orbitos.display'
+  if (quality) quality.value = localStorage.getItem(preference)==='sharp' ? 'sharp' : 'fast'
   function resize() {
     const {clientWidth:w, clientHeight:h} = viewport
     if (!w || !h) return
     // Limit the actual framebuffer, preserving aspect ratio and CSS input mapping.
-    const scale = Math.min(1440/w, 900/h, Math.max(1, 960/w, 640/h))
+    const fast = quality?.value==='fast'
+    const scale = Math.min((fast?1200:1440)/w, (fast?750:900)/h, Math.max(1, 960/w, 640/h))
     const width = Math.max(8, Math.round(w*scale/8)*8)
     const height = Math.max(1, Math.round(h*scale))
     if (width === lastWidth && height === lastHeight) return
@@ -63,8 +66,14 @@ export function fitGuestDisplay(canvas, guest) {
     timer = setTimeout(resize, 160)
   })
   observer.observe(viewport)
+  function change() {
+    resize()
+    localStorage.setItem(preference, quality.value)
+  }
+  quality?.addEventListener('change', change)
   resize()
   return () => {
+    quality?.removeEventListener('change', change)
     observer.disconnect()
     clearTimeout(timer)
   }

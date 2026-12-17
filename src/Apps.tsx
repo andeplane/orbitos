@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState} from 'react'
 import {Icon} from './Icon'
-import {useNetwork} from './Network'
+import {useNetwork,useConnectorCheck} from './Network'
 import type {Run} from './types'
 
 const catalog = {
@@ -18,14 +18,7 @@ const message=(err:unknown)=>err instanceof Error?err.message:String(err)
 
 export function InstallNetwork({demo}:{demo:boolean}) {
   const {result,checking,probe}=useNetwork()
-  useEffect(()=>{
-    // Poll more often while waiting for the computer's connector. The Linux
-    // service caches its last check for ten seconds.
-    if (!demo || result?.online) return
-    void probe()
-    const timer=setInterval(()=>void probe(),11000)
-    return ()=>clearInterval(timer)
-  },[demo,result?.online,probe])
+  useConnectorCheck(demo)
 
   if(result?.online) return <div className="install-online" role="status">
     <Icon name="check" size={16}/><strong>Network enabled</strong>

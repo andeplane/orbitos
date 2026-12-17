@@ -1,0 +1,105 @@
+// Opt-in end-to-end test. Downloads a full machine in a disposable profile.
+// Measure the same keyboard action through Chromium, the VM and guest Firefox.
+import {chromium} from 'playwright-core'
+import {mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {performance} from 'node:perf_hooks'
+
+const out = process.env.ORBIT_PROOF
+if (out) await mkdir(out,{recursive:true})
+// An empty path asks Playwright for its own temporary on-disk profile.
+const browser = await chromium.launchPersistentContext('',{
+  ...(process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'}),
+  viewport:{width:1920,height:1080},headless:true
+})
+const page = browser.pages()[0] || await browser.newPage()
+const capture = name => out && page.screenshot({path:join(out,name+'.png')})
+const start = performance.now()
+const ms = () => Math.round(performance.now()-start)
+const log = data => console.log(JSON.stringify({ms:ms(),...data}))
+try {
+  await page.goto('https://andeplane.github.io/orbitos/',{waitUntil:'domcontentloaded',timeout:80000})
+  await page.waitForFunction(()=>crossOriginIsolated)
+  let state, label, downloaded=false
+  while(ms()<1200000) {
+    const p = await page.evaluate(()=>({
+      stage: document.querySelector('#state')?.textContent,
+      label:document.querySelector('#status')?.textContent,
+      error:document.querySelector('#error')?.textContent,
+      percent:document.querySelector('#progress')?.position,
+      ready:document.body.classList.contains('running')
+    }))
+    if(p.error)throw Error(p.error)
+    if(state!==p.stage || p.ready || (p.stage==='Running' && label!==p.label)) {
+      log(p)
+      state=p.stage
+      label=p.label
+      if(state==='Running'&&!p.ready)await capture(label==='Opening OrbitOS'?'workspace':'boot')
+    }
+    if(!downloaded && p.stage==='Downloading' && p.percent>.2) {
+      await capture('download')
+      downloaded=true
+    }
+    if(p.ready)break
+    await page.waitForTimeout(500)
+  }
+  const screen = page.locator('#screen')
+  await screen.focus()
+  // A timeout can reveal Firefox before it displays the workspace. Wait for
+  // the accent-colored Next button in the bottom right of the first-run tour.
+  await page.waitForFunction(()=>{
+    const c=document.querySelector('#screen')
+    const px=c.getContext('2d').getImageData(c.width*.52,c.height*.65,c.width*.24,c.height*.31).data
+    let count=0
+    for(let i=0;i<px.length;i+=4)
+      if(Math.abs(px[i]-88)<5&&Math.abs(px[i+1]-73)<5&&Math.abs(px[i+2]-200)<5)count++
+    return count>750
+  },null,{timeout:300000,polling:1100})
+  log({welcome:true})
+  await page.waitForTimeout(6000)
+  await capture('welcome')
+  log(await screen.evaluate(c=>({width:c.width,height:c.height,desktop:JSON.parse(localStorage.getItem('orbitos.pages.v1')).desktop})))
+  // The right-hand margin of the document dims when a dialog opens.
+  // Look for the transition in a small patch away from the mouse and cursor.
+  const waitForDialog = open => page.waitForFunction(open=>{
+    const c=document.querySelector('#screen')
+    const data=c.getContext('2d').getImageData(c.width*.755,c.height*.43,10,10).data
+    let light=0
+    for(let i=0;i<data.length;i+=4)if(data[i]>215)light++
+    return open ? light<10 : light>90
+  },open,{timeout:40000})
+  await waitForDialog(true)
+  await page.keyboard.press('Escape')
+  await waitForDialog(false)
+  await page.waitForTimeout(3000)
+  await capture('desktop')
+  const samples = {F3:[],Escape:[]}
+  for (let i=0;i<7;i++) {
+    for (const key of ['F3','Escape']) {
+      const before=ms()
+      await page.keyboard.press(key)
+      await waitForDialog(key==='F3')
+      const latency=ms()-before
+      log({key,iteration:i,latency})
+      if(i>0)samples[key].push(latency)
+      if(i===0&&key==='F3')await capture('palette')
+      await page.waitForTimeout(1200)
+    }
+  }
+  for(const [key,times] of Object.entries(samples)) {
+    times.sort((a,b)=>a-b)
+    log({key,samples:times.length,medianMs:(times[2]+times[3])/2})
+  }
+} catch(error) {
+  await capture('failure')
+  throw error
+} finally {
+  try {
+    if(await page.locator('body.running').count()){
+      await page.keyboard.press('Control+Alt+m')
+      await page.locator('#shutdown').click({timeout:5000})
+      await page.waitForFunction(()=>document.querySelector('#state').textContent==='Powered off',null,{timeout:180000})
+      log({shutdown:true})
+    }
+  } finally { await browser.close() }
+}

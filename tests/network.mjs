@@ -13,7 +13,7 @@ const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 const snapshot = createCore(seed).state
 const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open',
-  'desktop.apps','desktop.installStatus','desktop.launch','desktop.chatgpt','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
+  'desktop.connectAgent','desktop.apps','desktop.installStatus','desktop.launch','desktop.chatgpt','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
   .map(name=>({name,description:name,mutates:false,schema:{properties:{},required:[]}}))
 const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME||process.env.BROWSER_PATH})
 try {
@@ -22,13 +22,18 @@ try {
   page.on('pageerror',error=>errors.push(error.message))
   page.setDefaultTimeout(8000)
   let opened
+  let mounts=[
+    {name:'reference',path:'/mnt/host/reference',writable:false},
+    {name:'project',path:'/mnt/host/project',writable:true}
+  ]
   let demo = true, mode = 'offline', retries = 0
   const titles = {codex:'Codex CLI',claude:'Claude Code',vscode:'Visual Studio Code',cursor:'Cursor',geany:'Geany'}
   const installed = new Set(['geany'])
   const installs = [], launches = []
   let job = {running:false,items:[]}
   let saved
-  const chats=[]
+  const chats=[], agents=[]
+  let failAgent=false
   let failChat=false
   function complete(failed) {
     job = {running:false,items:job.items.map(({app})=>{
@@ -60,6 +65,10 @@ try {
       })))
       if (name === 'desktop.installStatus') return send(job)
       if (name === 'desktop.launch') {launches.push(args.app);return send({started:args.app})}
+      if (name === 'desktop.connectAgent') {
+        agents.push(args)
+        return failAgent?route.fulfill({status:503,json:{error:'Launch failed'}}):send({started:'orbit-assist'})
+      }
       if (name === 'desktop.chatgpt') {
         chats.push(args)
         return failChat?route.fulfill({status:503,json:{error:'Launch failed'}}):send({started:'firefox-esr'})
@@ -70,10 +79,7 @@ try {
         job = {running:true,items:apps.map((app,i)=>({app,status:i?'queued':'installing'}))}
         return send(job)
       }
-      if (name === 'mounts.list') return send([
-        {name:'reference',path:'/mnt/host/reference',writable:false},
-        {name:'project',path:'/mnt/host/project',writable:true}
-      ])
+      if (name === 'mounts.list') return send(mounts)
       if (name === 'mounts.open') {opened=args;return send({started:'thunar'})}
       if (name === 'desktop.network') {
         if (args?.refresh === true) retries++
@@ -92,12 +98,14 @@ try {
   const panel = page.locator('#internet-panel')
   const retry = panel.getByRole('button',{name:/check again/i})
   const hint = /npx\s+orbitos-connect/
+  const folderToggle = page.locator('#folders-toggle')
+  const folderPanel = page.locator('#folders-panel')
   async function inspect(label,guide) {
-    await retry.waitFor()
+    if (guide !== undefined) await retry.waitFor()
     if (guide !== undefined) assert.equal(hint.test(await panel.innerText()),guide,label)
     await page.evaluate(()=>document.fonts.ready.then(()=>true))
     if (proof) await page.screenshot({path:join(proof,'network-'+label+'.png'),animations:'disabled'})
-    const overflow = await page.evaluate(()=>['html','#bar','#internet-toggle','#internet-panel'].filter(selector=>{
+    const overflow = await page.evaluate(()=>['html','#bar','#internet-toggle','#internet-panel','#folders-toggle','#folders-panel'].filter(selector=>{
       const el = document.querySelector(selector)
       const r = el.getBoundingClientRect()
       return r.left < -1 || r.top < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1 ||
@@ -108,13 +116,48 @@ try {
 
   await page.goto(origin+'/#orbit-native=synthetic')
   await toggle.filter({hasText:/offline/i}).waitFor()
-  assert.match(await toggle.innerText(),/how to fix/i)
+  assert.match(await toggle.innerText(),/complete setup/i)
   const folders=page.getByRole('navigation',{name:'My Computer'})
   await folders.getByRole('button',{name:/reference.*Read only/}).waitFor()
   await folders.getByRole('button',{name:/project.*Read\/write/}).click()
   assert.deepEqual(opened,{name:'project'})
   if(proof)await page.screenshot({path:join(proof,'folders.png')})
-  const sizes = [[1280,720],[800,600],[375,660]]
+  const sizes = [[1280,720],[1200,675],[1000,750],[800,600],[375,660]]
+  await folderToggle.filter({hasText:'2 folders'}).click()
+  await folderPanel.getByRole('button',{name:/project.*Read\/write/}).waitFor()
+  await inspect('mounted')
+  await folderPanel.getByRole('button',{name:/reference.*Read only/}).click()
+  await folderPanel.waitFor({state:'hidden'})
+  assert.deepEqual(opened,{name:'reference'})
+  mounts=[]
+  await page.evaluate(()=>window.orbit.run('ui.folders'))
+  await folderPanel.getByText(/No folders mounted/).waitFor()
+  await folders.waitFor({state:'hidden'})
+  assert.match(await folderToggle.innerText(),/Share folders/)
+  assert.match(await folderPanel.innerText(),/--mount docs=.\/docs --mount src=.\/src/)
+  assert.doesNotMatch(await folderPanel.innerText(),/--mount-rw/)
+  for (const [width,height] of sizes) {
+    await page.setViewportSize({width,height})
+    await inspect('folders-'+width)
+  }
+  await page.keyboard.press('Escape')
+  await folderPanel.waitFor({state:'hidden'})
+  await page.setViewportSize({width:1280,height:720})
+  if(proof)await page.screenshot({path:join(proof,'setup-bar.png')})
+  const windowFrame=page.locator('#window')
+  const initialFrame=await windowFrame.boundingBox()
+  await page.evaluate(()=>window.orbit.run('ui.window',{action:'move',x:24,y:58}))
+  assert.equal((await windowFrame.boundingBox()).x,24)
+  await page.evaluate(()=>window.orbit.run('ui.window',{action:'zoom'}))
+  assert.equal((await windowFrame.boundingBox()).x,0)
+  await page.evaluate(()=>window.orbit.run('ui.window',{action:'zoom'}))
+  assert.deepEqual(await windowFrame.boundingBox(),initialFrame)
+  await page.evaluate(()=>window.orbit.run('ui.network'))
+  await panel.getByRole('button',{name:'Shared folders'}).click()
+  await folderPanel.waitFor()
+  await panel.waitFor({state:'hidden'})
+  await page.keyboard.press('Escape')
+  await folderPanel.waitFor({state:'hidden'})
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height})
     await toggle.click()
@@ -132,7 +175,7 @@ try {
   await retry.click()
   await toggle.filter({hasText:/connected to internet/i}).waitFor()
   assert.equal(retries,before+1,'Check again must request one fresh desktop.network result')
-  assert.doesNotMatch(await toggle.innerText(),/how to fix/i)
+  assert.doesNotMatch(await toggle.innerText(),/complete setup/i)
   if (!await panel.isVisible()) await toggle.click()
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height})
@@ -172,6 +215,12 @@ try {
     await page.setViewportSize({width:1280,height:720})
   }
   await page.evaluate(()=>window.orbit.run('ui.welcome'))
+  await button('Connect an agent').click()
+  assert.match(await welcome.innerText(),/Set up a private agent/)
+  assert.equal(await button('Open Claude Code').count(),0)
+  assert.equal(await welcome.getByRole('button',{name:/Open Codex/}).count(),0)
+  await inspectTour('agent-demo')
+  await button('Back').click()
   await button('21:00, 42% cloud cover').click()
   assert.match(await welcome.innerText(),/Kp\) is 4\.1/)
   await inspectTour('sky')
@@ -229,7 +278,22 @@ try {
   await button('Personalize').click()
   await button('Back').click()
   await button('Open field notes').waitFor()
-  await page.keyboard.press('Escape')
+  assert.deepEqual(agents,[])
+  await button('Connect an agent').click()
+  await inspectTour('agent-private')
+  const codex=welcome.getByRole('button',{name:/Open Codex/})
+  failAgent=true
+  await codex.click()
+  await welcome.getByText(/Couldn’t open Orbit Assist/).waitFor()
+  failAgent=false
+  await codex.click()
+  await welcome.waitFor({state:'hidden'})
+  await page.evaluate(()=>window.orbit.run('ui.welcome'))
+  await button('Connect an agent').click()
+  await welcome.getByRole('button',{name:/Open Claude Code/}).click()
+  await welcome.waitFor({state:'hidden'})
+  assert.deepEqual(agents,[{provider:'codex'},{provider:'codex'},{provider:'claude'}])
+  assert.deepEqual(installs,[])
   await welcome.waitFor({state:'hidden'})
   demo=true
   mode='error'

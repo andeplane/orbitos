@@ -15,7 +15,8 @@ const disk = gzipSync(Buffer.concat([Buffer.from('514649fb','hex'), Buffer.alloc
 const part = {path:'disk-000', bytes:disk.length, sha256:createHash('sha256').update(disk).digest('hex')}
 const layer = gzipSync('sample workspace')
 const workspace = {bytes:layer.length,sha256:createHash('sha256').update(layer).digest('hex')}
-let downloads = 0, layers = 0, desktop = 3
+let downloads = 0, layers = 0, desktop = 4
+const transfer=Promise.withResolvers()
 const sdk = `
 export const opfs = path => path
 export function createMachine({uuid}) {
@@ -39,7 +40,14 @@ const server = createServer(async (req,res) => {
     layers++
     return send('application/octet-stream',layer)
   }
-  if (file === 'media/'+part.path) { downloads++; return send('application/octet-stream',disk) }
+  if (file === 'media/'+part.path) {
+    downloads++
+    const split=Math.floor(disk.length/2)
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store'})
+    res.write(disk.subarray(0,split))
+    await transfer.promise
+    return res.end(disk.subarray(split))
+  }
   if (file === 'sdk/packages/sdk/src/index.js') return send('text/javascript',sdk)
   const type = {html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',svg:'image/svg+xml'}[file.split('.').at(-1)]
   if (type && /^[\w.-]+$/.test(file)) {
@@ -69,7 +77,18 @@ try {
   const preview = page.locator('#preview')
   const select = id => preview.locator('[data-feature="'+id+'"]').click()
   const graph = preview.locator('.graph b')
+  await page.waitForFunction(()=>document.querySelector('#progress')?.position>0)
+  assert.equal(await page.locator('#status').textContent(),'Downloading Linux')
+  assert.match(await page.locator('#amount').textContent(),/^4\d%$|^50%$/)
+  assert.match(await page.locator('#intro').textContent(),/Welcome to OrbitOS/)
+  assert.equal(await page.locator('#detail').textContent(),`${Math.floor(disk.length/2)} bytes of ${disk.length} bytes`)
+  if(proof)await page.screenshot({path:join(proof,'download.png')})
+  transfer.resolve()
   await graph.last().waitFor()
+  const step=page.locator('[aria-current="step"]')
+  assert.equal(await step.textContent(),'Linux')
+  await page.evaluate(()=>window.fixture.serial('systemd[1]: starting'))
+  assert.equal(await step.textContent(),'Desktop')
   await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
   assert.equal(await page.evaluate(()=>crossOriginIsolated),true)
   const links = page.locator('#configure .boot-links')
@@ -82,7 +101,7 @@ try {
   }
   const record = () => page.evaluate(()=>JSON.parse(localStorage.getItem('orbitos.pages.v1')))
   const first = await page.evaluate(()=>window.fixture.uuid)
-  assert.equal((await record()).desktop,3)
+  assert.equal((await record()).desktop,4)
   assert.equal((await record()).hostfs,true)
   const installed = () => page.evaluate(async () => {
     const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
@@ -130,6 +149,7 @@ try {
   assert.equal(await menu.isVisible(),false)
   await page.evaluate(()=>window.fixture.serial('Started lightdm.service'))
   assert.equal(await page.locator('#machine').evaluate(node=>node.inert),true)
+  assert.equal(await step.textContent(),'Workspace')
   await page.evaluate(()=>{window.fixture.serial('ORBIT_DESKTOP_');window.fixture.serial('READY_V1')})
   await page.waitForSelector('body.running #machine:not([inert])')
   assert.equal(await preview.locator('*').count(),0)
@@ -180,21 +200,35 @@ try {
   await graph.last().waitFor()
   await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
   assert.equal(await page.evaluate(()=>window.fixture.uuid),first)
+  assert.equal(await page.locator('#upgrade-note').isVisible(),true)
+  assert.match(await page.locator('#intro').textContent(),/Welcome to OrbitOS/)
+  if(proof)await page.screenshot({path:join(proof,'boot-update.png')})
   assert.equal(downloads,1)
   assert.equal(layers,1)
   assert.equal(await installed(),'sample workspace')
   await page.locator('#reveal').click()
   await page.waitForSelector('body.running #machine:not([inert])')
   await power()
+  await menu.getByRole('button',{name:'Cancel'}).click()
+  await page.locator('#quick-setup').click()
+  assert.equal(await menu.locator('#network-help').evaluate(d=>d.open),true)
+  await menu.locator('#folder-help summary').click()
+  await menu.getByRole('button',{name:'Copy folder command'}).click()
+  assert.equal(await page.evaluate(()=>window.copied),'npx orbitos-connect --mount docs=./docs --mount src=./src')
+  await menu.getByRole('button',{name:'Cancel'}).click()
+  await power()
   const help = menu.locator('#network-help')
   assert.equal(await menu.locator('#network').textContent(),'Internet off')
+  const guide = menu.getByRole('link',{name:/Set up a private agent/})
+  assert.equal(await guide.getAttribute('href'),'./docs/run/#agent')
+  assert.equal(await guide.getAttribute('target'),'_blank')
   const chat = menu.getByRole('link',{name:'Open ChatGPT in this browser',exact:true})
   assert.equal(await chat.isVisible(),true)
   for (const [name,value] of Object.entries({id:'open-chatgpt',href:'https://chatgpt.com/',target:'_blank',
       rel:'noopener noreferrer',referrerpolicy:'no-referrer'}))
     assert.equal(await chat.getAttribute(name),value)
   await help.locator('summary').press('Enter')
-  assert.match(await help.innerText(),/Run the command in Terminal on this computer\. Keep this tab open\./)
+  assert.match(await help.innerText(),/No folders are shared by default/)
   assert.match(await help.innerText(),/Allow local network access/)
   await page.evaluate(()=>{ window.copied = '' })
   const copy = help.getByRole('button',{name:'Copy connector command'})
@@ -264,7 +298,7 @@ try {
     return saved
   }
   const {other,...updated} = await switchDesktop()
-  assert.equal(updated.desktop,3)
+  assert.equal(updated.desktop,4)
   assert.notEqual(updated.uuid,first)
   assert.notEqual(updated.directory,old.directory)
   assert.deepEqual(other,old)
@@ -297,17 +331,17 @@ try {
   await page.locator('#error').waitFor()
   assert.deepEqual(await record(),pair)
   assert.equal(await installed(),'saved v2 work')
-  desktop = 3
-  const {other:preserved,...v3} = await switchDesktop()
-  assert.equal(v3.desktop,3)
+  desktop = 4
+  const {other:preserved,...v4} = await switchDesktop()
+  assert.equal(v4.desktop,4)
   assert.deepEqual(preserved,pair)
-  assert.equal(new Set([v3.directory,v2.directory,old.directory]).size,3)
+  assert.equal(new Set([v4.directory,v2.directory,old.directory]).size,3)
   assert.equal(await installed(),'sample workspace')
   assert.equal((await switchDesktop(1)).uuid,old.uuid)
   assert.equal(await installed(),'saved legacy work')
   assert.equal((await switchDesktop(2)).uuid,v2.uuid)
   assert.equal(await installed(),'saved v2 work')
-  assert.deepEqual(await switchDesktop(3),{...v3,other:pair})
+  assert.deepEqual(await switchDesktop(4),{...v4,other:pair})
   assert.deepEqual([downloads,layers],[3,3])
   if (proof) await page.screenshot({path:join(proof,'three-desktops.png')})
   await page.locator('#storage[open] #remove').waitFor()
@@ -319,11 +353,11 @@ try {
     const root = await navigator.storage.getDirectory()
     try { await root.getDirectoryHandle(directory); return false }
     catch (error) { return error.name==='NotFoundError' }
-  },v3.directory),true)
+  },v4.directory),true)
   assert.equal((await switchDesktop(1)).uuid,old.uuid)
   assert.equal(await installed(),'saved legacy work')
   assert.deepEqual(errors,[])
-  console.log('PASS opt-in v3 upgrade, switching among three disks and retaining both old desktops on deletion')
+  console.log('PASS opt-in v4 upgrade, switching among three disks and retaining both old desktops on deletion')
 } finally {
   await browser?.close()
   server.closeAllConnections()

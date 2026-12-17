@@ -2,7 +2,36 @@
 // Keep the startup UI responsive and the underlying guest inert until handoff.
 const $ = id => document.getElementById(id)
 
-export function desktopHandoff(guest, status, hasMarker) {
+export function beginBoot() {
+  const start = performance.now()
+  const steps = Array.from($('milestones').querySelectorAll('li'))
+  const names = ['Starting virtual machine', 'Starting Debian Linux', 'Starting desktop', 'Opening OrbitOS']
+  let current = -1
+  $('milestones').hidden = false
+  $('progress').hidden = true
+  function advance(index) {
+    if (index<=current) return
+    current = index
+    $('status').textContent = names[index]
+    if(index===3)$('detail').textContent = 'Firefox is opening your workspace inside Linux.'
+    steps.forEach((item,i)=>{
+      item.classList.toggle('done',i<index)
+      if(i===index)item.setAttribute('aria-current','step')
+      else item.removeAttribute('aria-current')
+    })
+  }
+  function tick() {
+    const seconds = Math.floor((performance.now()-start)/1000)
+    $('amount').textContent = Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  }
+  advance(0)
+  tick()
+  $('detail').textContent = 'Startup can take a few minutes.'
+  const timer = setInterval(tick,1000)
+  return {advance,stop:()=>clearInterval(timer)}
+}
+
+export function desktopHandoff(guest, boot, hasMarker) {
   const signal = new AbortController()
   const screen = $('screen')
   const machine = $('machine')
@@ -17,6 +46,7 @@ export function desktopHandoff(guest, status, hasMarker) {
   function dispose() {
     if (closed) return
     closed = true
+    boot.stop()
     off()
     signal.abort()
     clearInterval(timer)
@@ -35,17 +65,20 @@ export function desktopHandoff(guest, status, hasMarker) {
     // Only match boot milestones. Never display, retain or forward the console.
     output = (output + decoder.decode(bytes,{stream:true})).slice(-1024).replace(/\x1b\[[\d;]*m/g,'')
     if (output.includes('ORBIT_DESKTOP_READY_V1')) return reveal()
-    if (/Reached target graphical.target|Started lightdm.service/.test(output)) {
+    if (/Reached target graphical.target|Started lightdm.service|Started Light Display Manager|Graphical login ready/.test(output)) {
       desktopSince ||= performance.now()
-      status('Opening your workspace…')
+      boot.advance(3)
+      output = ''
+    } else if (/systemd\[1\]|Reached target .*Basic System|Starting lightdm.service/.test(output)) {
+      boot.advance(2)
       output = ''
     } else if (!desktopSince && output.includes('Linux version ')) {
-      status('Starting Debian Linux…')
+      boot.advance(1)
       output = ''
     }
   })
-  // Older disks lack this notification. If it is missing or late, look for
-  // broad regions of the workspace wallpaper and its light paper surface.
+  // Only sample legacy disks. Firefox's empty startup window can look
+  // similar to the workspace, so prefer the ready signal when available.
   // Do not strand a user behind the splash if they customized the desktop.
   function check() {
     const now = performance.now()
@@ -53,10 +86,10 @@ export function desktopHandoff(guest, status, hasMarker) {
     // the preview usable and the manual reveal available through a slow boot.
     if (!slow && !desktopSince && now-start > 120000) {
       slow = true
-      status('Linux is still starting. You can explore the examples while it loads.')
+      $('detail').textContent = 'Still starting. Check the Linux screen for details.'
     }
-    if (now-start > 600000 || (desktopSince && now-desktopSince > (hasMarker ? 240000 : 90000))) return reveal()
-    if (!context || document.hidden || screen.width < 640) return
+    if (now-start > 900000 || (desktopSince && now-desktopSince > (hasMarker ? 600000 : 420000))) return reveal()
+    if (hasMarker || !context || document.hidden || screen.width < 640) return
     context.drawImage(screen, 0, 0, sample.width, sample.height)
     const pixels = context.getImageData(0, 0, sample.width, sample.height).data
     let paper = 0, violet = 0
@@ -66,7 +99,8 @@ export function desktopHandoff(guest, status, hasMarker) {
       if (b>85 && b>g+20 && b>r+12 && r>30) violet++
     }
     painted = paper>100 && violet>48 ? painted+1 : 0
-    if (painted >= (hasMarker ? 4 : 2)) reveal()
+    if (painted) boot.advance(3)
+    if (painted >= 2) reveal()
   }
   $('reveal').hidden = false
   $('reveal').addEventListener('click',reveal,{signal:signal.signal})
@@ -84,19 +118,24 @@ export function desktopHandoff(guest, status, hasMarker) {
 // its own DNS and web requests work.
 export function connectorStatus(state) {
   const [label, action, tip] = ({
-    off: ['Internet off', 'How to fix', 'Run the command in Terminal on this computer. Keep this tab open.'],
+    off: ['Internet off', 'How to fix', 'Use Node.js 22 or newer. No folders are shared by default.'],
     connecting: ['Connecting to helper…', 'Help', 'Keep Terminal open while Linux checks the connection.'],
     connected: ['Connector connected', 'Details', 'Keep Terminal open. If websites won’t load, check this computer’s connection.'],
     lost: ['Connector disconnected', 'How to fix', 'Restart the connector and follow its link. If needed, shut down and reopen the link.']
   })[state]
   $('network').textContent = label
+  const shortcut = $('quick-setup')
+  const text = state==='connected' ? 'Connector linked' : state==='connecting' ? 'Connecting…' : 'Complete setup'
+  shortcut.querySelector('span').textContent = text
+  shortcut.setAttribute('aria-label',text+' · Internet and shared folders')
+  shortcut.dataset.link = state
   $('network-action').textContent = action
   $('network-tip').textContent = tip
 }
 
 export function setupConnectorHelp() {
   for (const section of document.querySelectorAll('details.connector')) {
-    section.append($('connector-steps').content.cloneNode(true))
+    if(section.id!=='folder-help')section.append($('connector-steps').content.cloneNode(true))
     const code = section.querySelector('code')
     const result = section.querySelector('.copy-result')
     section.addEventListener('toggle', () => { result.textContent = '' })
@@ -118,13 +157,21 @@ export function setupConnectorHelp() {
   }
 }
 
-export function setupPower(hasMarker) {
+export function setupPower(record) {
   const abort = new AbortController()
   const options = {capture:true,signal:abort.signal}
   const menu = $('power')
   // Existing installations use Firefox's normal window. Give these users
   // access to its F11 key even if the outer browser reserves it.
-  $('app-full').hidden = !!hasMarker
+  $('app-full').hidden = !!record.workspace
+  // Installed guests keep their own UI. Expose the setup actions on old disks too.
+  $('quick-setup').hidden = record.desktop>=4
+  $('mount-instructions').hidden = !record.hostfs
+  $('mount-upgrade').hidden = !!record.hostfs
+  $('quick-setup').addEventListener('click',()=>{
+    $('network-help').open = true
+    toggle()
+  },options)
   $('app-full').addEventListener('click', () => {
     for (const type of ['keydown','keyup'])
       $('screen').dispatchEvent(new KeyboardEvent(type,{code:'F11',key:'F11',cancelable:true}))
@@ -133,6 +180,7 @@ export function setupPower(hasMarker) {
     if (menu.open) return menu.close()
     if (!$('assist-panel')?.hidden) $('assist-close')?.click()
     menu.showModal()
+    if ($('network-help').open) menu.scrollTop=0
   }
   window.addEventListener('keydown', event => {
     if ($('machine').inert || event.isComposing || !event.ctrlKey || !event.altKey ||
@@ -153,6 +201,7 @@ export function setupPower(hasMarker) {
   },options)
   menu.addEventListener('close',()=>{
     $('network-help').open = false
+    $('folder-help').open = false
     $('screen').focus()
   },options)
   return () => {
@@ -165,8 +214,10 @@ export function fullscreen() {
   const button = $('desktop-full')
   const canvas = $('screen')
   function size(){
-    button.style.setProperty('--bar',Math.min(52,Math.max(29,37*canvas.clientHeight/(canvas.height||900)))+'px')
-    button.style.setProperty('--slot',Math.min(68,Math.max(32,42*canvas.clientWidth/(canvas.width||1440)))+'px')
+    const machine = $('machine')
+    machine.style.setProperty('--bar',Math.min(52,Math.max(29,37*canvas.clientHeight/(canvas.height||900)))+'px')
+    machine.style.setProperty('--slot',Math.min(68,Math.max(32,42*canvas.clientWidth/(canvas.width||1440)))+'px')
+    machine.classList.toggle('compact',canvas.width<1140)
   }
   new ResizeObserver(size).observe(canvas)
   new MutationObserver(size).observe(canvas,{attributeFilter:['width','height']})

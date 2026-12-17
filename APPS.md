@@ -28,6 +28,12 @@ orbit desktop.installStatus
 
 The installer never asks for an AI token. In a private VM, complete any account login in the provider's application when you launch it. The terminal clients can work on files visible to your Debian account. Keep provider credentials out of workspace objects, shell commands and VM images you share.
 
+## Connect an agent on a private desktop
+
+Choose **Welcome → Connect an agent** to set your **Assist** shortcut. Open Codex to [sign in with ChatGPT](https://learn.chatgpt.com/docs/auth) or launch [Claude Code](https://code.claude.com/docs/en/legal-and-compliance) and sign in directly in the client. Both run in an interactive terminal in `~/Orbit`. OrbitOS remembers the client name when the launcher starts, even if you cancel setup. The client manages its own login and any saved session. A ChatGPT website session alone grants no agent access.
+
+Use the same screen to switch clients later. For sign-in outside the VM, see [Sign in through your regular browser](#sign-in-through-your-regular-browser).
+
 ## Try the connection to OrbitOS
 
 While the native OrbitOS desktop is running under the same user, try the following in Xfce Terminal.

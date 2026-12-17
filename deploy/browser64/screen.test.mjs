@@ -70,6 +70,49 @@ test('unchanged BGRX, padding and spare bytes never upload, edits use one dirty 
   assert.deepEqual(uploads[2].rect, [1, 0, 3, 3])
 })
 
+test('aligned scans handle unaligned changes, trailing pixels and white on the first paint', t=>{
+  const {uploads, tick, pixels, words} = fixture(t)
+  const width = 19, pitch = 20
+  words.set([width, 3, pitch*4], 2)
+  pixels.fill(255)
+  tick(40)
+  assert.deepEqual(uploads.at(-1).rect, [0, 0, width, 3])
+  assert.ok(uploads.at(-1).data.every(byte=>byte===255))
+
+  // Changes to a spare byte in every group and one padding pixel per
+  // row must not make any part of the image dirty.
+  for (let i=3; i<pixels.length; i+=4) pixels[i] = 0
+  for (let y=0; y<3; y++) pixels[4*(y*pitch+width)] = 0
+  tick(80)
+  assert.equal(uploads.length, 2)
+  for (let x=0; x<width; x++) {
+    pixels.set([3, 4, 5], 4*(pitch+x))
+    tick(120+x*40)
+    assert.deepEqual(uploads.at(-1).rect, [x, 1, 1, 1])
+    const offset = 4*(width+x)
+    assert.deepEqual(uploads.at(-1).data.slice(offset,offset+4), [5, 4, 3, 255])
+  }
+  pixels[4*(pitch+3)] = 8
+  pixels[4*(pitch+12)] = 7
+  tick(1000)
+  assert.deepEqual(uploads.at(-1).rect, [3, 1, 10, 1])
+})
+
+test('legacy rows skip padding and match the same image after a packed mode switch', t=>{
+  const {uploads, tick, pixels, words} = fixture(t)
+  words.set([5, 2, 16, 128, 24], 2)
+  pixels[15] = 73 // padding
+  pixels.set([7, 8, 9], 16+4*3)
+  tick(40)
+  assert.deepEqual(uploads.at(-1).data.slice(16,20), [0, 0, 0, 255])
+  assert.deepEqual(uploads.at(-1).data.slice(-4), [9, 8, 7, 255])
+  pixels.fill(0)
+  pixels.set([7, 8, 9], 20+4*4)
+  words.set([20, 128, 32], 4)
+  tick(80)
+  assert.equal(uploads.length, 2)
+})
+
 test('handoff, hidden displays, blanking, context restoration and detach', async t=>{
   const {view, canvas, pixels, words, tick, uploads, cover, pending} = fixture(t)
   cover(true)
@@ -163,4 +206,34 @@ test('display requests cap actual guest size, debounce and skip duplicate modes'
   t.mock.timers.tick(200)
   assert.equal(notify, null)
   assert.equal(sizes.length, 2)
+})
+
+test('Pages display preference caps guest pixels, allows sharper display and survives restart', t=>{
+  const settings=new Map()
+  const prev=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    setItem:settings.set.bind(settings),getItem:settings.get.bind(settings)
+  }})
+  globalThis.ResizeObserver=class { observe(){} disconnect(){} }
+  t.after(()=>{
+    delete globalThis.ResizeObserver
+    if(prev)Object.defineProperty(globalThis,'localStorage',prev)
+    else delete globalThis.localStorage
+  })
+  const sizes=[]
+  const quality=new EventTarget()
+  const viewport={clientWidth:1920,clientHeight:1080}
+  const attach=()=>fitGuestDisplay({parentElement:viewport},{requestScreenSize:(...size)=>sizes.push(size)},quality)
+  const detach=attach()
+  assert.equal(quality.value,'fast')
+  quality.value='sharp'
+  quality.dispatchEvent(new Event('change'))
+  detach()
+  viewport.clientHeight=1440
+  const stop=attach()
+  assert.equal(quality.value,'sharp')
+  quality.value='fast'
+  quality.dispatchEvent(new Event('change'))
+  stop()
+  assert.deepEqual(sizes,[[1200,675],[1440,810],[1200,900],[1000,750]])
 })

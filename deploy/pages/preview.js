@@ -55,7 +55,7 @@ export function showPreview(root) {
         <button data-mode="chart">${icon('chart',16)}Chart</button>
         <button data-mode="table">${icon('table',16)}Table</button>
       </div></div>
-      <p>Try switching views on this sample forecast.</p>
+      <p>Try both views. Watch the command below change with you.</p>
       <div class="readings"></div>`
     function draw() {
       for (const button of body.querySelectorAll('[data-mode]'))

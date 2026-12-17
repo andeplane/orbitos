@@ -130,7 +130,7 @@ button.primary:hover:not(:disabled){background:#4832b3}
 #panel::backdrop{background:#17162e3d;backdrop-filter:blur(3px)}
 #notice{position:absolute;top:51px;left:50%;transform:translateX(-50%);max-width:90vw;overflow-wrap:anywhere;max-height:40dvh;overflow:auto;box-shadow:0 6px 25px #11112459;color:#fff;background:#27253e;font-size:14px;padding:10px 18px;border-radius:12px}
 @media(max-width:1180px){#window{--w:82vw;left:calc(50% - var(--w)/2)}#rail{width:205px}}
-@media(max-width:960px),(max-height:740px){#window{--w:94vw;--h:calc(100dvh - 155px)}#dock{bottom:8px}.page{padding:28px}}
+@media(max-width:960px),(max-height:740px){#window{--w:94vw;--h:calc(100dvh - 155px);left:3vw}#dock{bottom:8px}.page{padding:28px}}
 @media(max-width:760px){
  #bar{padding:0 7px;gap:1px;font-size:12px}
  #bar .menu,#toolbar button span:not(.symbol),#toolbar .breadcrumb button,#toolbar .breadcrumb .symbol{display:none}
@@ -161,4 +161,6 @@ button.primary:hover:not(:disabled){background:#4832b3}
 .browser-vm #window{background:#f6f5fffa;backdrop-filter:none}
 .browser-vm #dock{background:#403c60dc;backdrop-filter:none}
 .browser-vm #panel::backdrop{background:#19173166;backdrop-filter:none}
+.browser-vm button,.browser-vm #dock .tile{transition:none}
+.browser-vm .tile .symbol{filter:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

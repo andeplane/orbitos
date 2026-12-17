@@ -34,44 +34,64 @@ function readPixel(data, offset, bpp) {
   return (r << 16) | (g << 8) | b
 }
 
+// Compare eight BGRX pixels per branch, ignoring the unused high bytes.
+function same8(source, s, previous, i) {
+  return (((source[s] ^ previous[i]) | (source[s+1] ^ previous[i+1]) |
+           (source[s+2] ^ previous[i+2]) | (source[s+3] ^ previous[i+3]) |
+           (source[s+4] ^ previous[i+4]) | (source[s+5] ^ previous[i+5]) |
+           (source[s+6] ^ previous[i+6]) | (source[s+7] ^ previous[i+7])) & 0xffffff) === 0
+}
+
 class Framebuffer {
   constructor(width, height) {
     this.image = new ImageData(width, height)
     this.rgba = new Uint32Array(this.image.data.buffer)
-    // The high byte is unused in BGRX. A sentinel forces a full first paint,
-    // including black pixels. Keep a private copy so no guest damage flag or
-    // unsynchronized frame counter is needed.
-    this.previous = new Uint32Array(width * height).fill(0xffffffff)
+    // Keep a private copy so no guest damage flag or frame counter is needed.
+    this.previous = new Uint32Array(width * height)
+    this.firstPaint = true
   }
 
   paint(context, buffer, first, stride, bpp) {
     const {image, previous, rgba} = this
     const {width, height} = image
+    // The desktop uses aligned BGRX. For legacy modes decode one row at a
+    // time into the same format before scanning, skipping line padding.
     const packed = littleEndian && bpp === 32 && (first | stride) % 4 === 0
-    const step = packed ? 1 : Math.ceil(bpp / 8)
-    const pitch = packed ? stride / 4 : stride
-    const length = (height - 1) * pitch + width * step
-    const source = packed ? new Uint32Array(buffer, first, length) : new DataView(buffer, first, length)
-    let left = width, right = -1, top = height, bottom = -1
+    const step = Math.ceil(bpp / 8)
+    const length = (height - 1) * stride + width * step
+    const pitch = packed ? stride / 4 : 0
+    const source = packed ? new Uint32Array(buffer, first, length / 4) : new Uint32Array(width)
+    const legacy = packed ? null : new DataView(buffer, first, length)
+    let left = width, right = 0, top = height, bottom = 0
     for (let y = 0; y < height; y++) {
-      let start = width, end = -1
-      for (let x = 0, i = y * width, s = y * pitch; x < width; x++, i++, s += step) {
-        const rgb = packed ? source[s] & 0xffffff : readPixel(source, s, bpp)
-        if (previous[i] === rgb) continue
-        previous[i] = rgb
-        rgba[i] = littleEndian
+      const row = y * width, src = y * pitch
+      if (legacy) {
+        for (let x = 0, s = y * stride; x < width; x++, s += step) source[x] = readPixel(legacy, s, bpp)
+      }
+      // Skip unchanged spans from either side. Most frames change only a
+      // few pixels, and large updates can convert without per-pixel branches.
+      let start = 0, end = width
+      if (!this.firstPaint) {
+        while (start + 8 <= width && same8(source, src+start, previous, row+start)) start += 8
+        while (start < width && (source[src+start] & 0xffffff) === previous[row+start]) start++
+        if (start === width) continue
+        while (end - 8 > start && same8(source, src+end-8, previous, row+end-8)) end -= 8
+        while (end > start+1 && (source[src+end-1] & 0xffffff) === previous[row+end-1]) end--
+      }
+      for (let x = start; x < end; x++) {
+        const rgb = source[src+x] & 0xffffff
+        previous[row+x] = rgb
+        rgba[row+x] = littleEndian
           ? 0xff000000 | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >>> 16)
           : (rgb << 8) | 255
-        if (start === width) start = x
-        end = x
       }
-      if (end < 0) continue
       if (top === height) top = y
       bottom = y
       left = Math.min(left, start)
       right = Math.max(right, end)
     }
-    if (right >= 0) context.putImageData(image, 0, 0, left, top, right - left + 1, bottom - top + 1)
+    this.firstPaint = false
+    if (top < height) context.putImageData(image, 0, 0, left, top, right - left, bottom - top + 1)
   }
 }
 

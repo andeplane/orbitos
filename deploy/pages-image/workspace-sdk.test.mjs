@@ -52,12 +52,12 @@ Object.defineProperty(navigator,'storage',{value:{getDirectory:async()=>root}})
 const backup = fileHandle('')
 globalThis.showSaveFilePicker = async()=>backup
 const record = {version:1, arch:'amd64', name:'Pages smoke test', uuid:crypto.randomUUID(),
-  directory:'orbit-pages-'+crypto.randomUUID(), workspace:true, hostfs:true, desktop:3,
+  directory:'orbit-pages-'+crypto.randomUUID(), workspace:true, hostfs:true, desktop:4,
   other:{desktop:2,directory:'orbit-pages-'+crypto.randomUUID(),other:{directory:'orbit-pages-'+crypto.randomUUID()}}}
 const source = await root.getDirectoryHandle(record.directory,{create:true})
 source.set('base.qcow2',fileHandle(baseHeader))
 // Exercise the old backup metadata with the small header fixture alone.
-for (const desktop of [undefined,2]) {
+for (const desktop of [undefined,2,3]) {
   await exportDisk({...record,desktop})
   const old = await restoreDisk(await backup.getFile())
   assert.equal(old.desktop,desktop)
@@ -70,7 +70,7 @@ await exportDisk(record)
 const restored = await restoreDisk(await backup.getFile())
 assert.notEqual(restored.directory,record.directory)
 assert.equal(restored.uuid,record.uuid)
-assert.equal(restored.desktop,3)
+assert.equal(restored.desktop,4)
 assert.equal(restored.hostfs,true)
 assert.equal(restored.other,undefined)
 

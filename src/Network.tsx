@@ -51,11 +51,27 @@ export function NetworkProvider({run,children}:{run:Run,children:ReactNode}){
   return <NetworkContext.Provider value={{result,checking,probe}}>{children}</NetworkContext.Provider>
 }
 
-export function Network({demo}:{demo:boolean}){
-  const {result,checking,probe}=useNetwork()
+export function useConnectorCheck(enabled:boolean){
+  const {result,probe}=useNetwork()
+  useEffect(()=>{
+    // Poll more often while waiting for the computer's connector. The Linux
+    // service caches its last check for ten seconds.
+    if (!enabled || result?.online) return
+    void probe()
+    const timer=setInterval(()=>void probe(),11000)
+    return ()=>clearInterval(timer)
+  },[enabled,result?.online,probe])
 
+}
+
+export function Network({demo,canShare}:{demo:boolean,canShare:boolean}){
+  const [visible,setVisible]=useState(false)
+  const {result,checking,probe}=useNetwork()
+  useConnectorCheck(demo&&visible)
   const label=result===undefined?'Checking internet…':result===null?'Check unavailable':
     result.online?'Connected to internet':'Offline'
+  const compact=result===undefined?'Checking…':result===null?'Unknown':result.online?'Online':'Offline'
+  const help=result?.online===false?(demo?'Complete setup':'How to fix'):''
   const icon=result?.online?<Icon name="check" size={16}/>:<svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" viewBox="0 0 20 20">
     <circle cx="10" cy="10" r="8"/>
     <path d={result===undefined?'M10 5v5l3 2':'M10 6v5m0 3h.01'}/>
@@ -63,27 +79,37 @@ export function Network({demo}:{demo:boolean}){
   return <>
     <button id="internet-toggle" popoverTarget="internet-panel" aria-controls="internet-panel"
       data-state={result?.online?'online':result===undefined?'checking':'warning'}
-      title={label} aria-label={label+(result?.online===false?' · How to fix':'')}>
-      {icon}<span aria-live="polite">{label}</span>
-      {result?.online===false&&<span className="internet-help">How to fix</span>}
+      title={label} aria-label={help?label+' · '+help:label}>
+      {icon}<span aria-live="polite"><span className="internet-label">{label}</span><span className="internet-short">{compact}</span></span>
+      {help&&<span className="internet-help">{help}</span>}
     </button>
-    <section id="internet-panel" popover="auto" aria-labelledby="internet-heading"
-      onToggle={e=>{if(e.currentTarget.matches(':popover-open'))void probe()}}>
+    <section id="internet-panel" className="setup-panel" popover="auto" aria-labelledby="internet-heading"
+      onToggle={e=>{
+        const open=e.currentTarget.matches(':popover-open')
+        setVisible(open)
+        if(open)void probe()
+      }}>
       <div className="between">
         <h2 id="internet-heading">{label}</h2>
         <button popoverTarget="internet-panel" popoverTargetAction="hide" aria-label="Close internet details"><Icon name="close" size={16}/></button>
       </div>
       {result===null?<p>OrbitOS couldn’t run the check. Try again when the desktop service is available.</p>:
         result?.online?<p>Linux reached Debian over HTTPS.{demo&&' Keep the connector running on your computer.'}</p>:
-        result&&<>
-          <p>Linux couldn’t reach Debian. The site may be temporarily unavailable.</p>
-          {demo?<ol>
-            <li>Run this in your computer’s terminal, outside OrbitOS, with Node.js 22 or newer.
+        result&&<>{demo?<>
+          <p>Connect to download apps or try ChatGPT in Firefox. You can keep working offline.</p>
+          <ol>
+            <li>Run this in <strong>your computer’s terminal</strong>, outside OrbitOS, with Node.js 22 or newer.
               <code>npx orbitos-connect</code></li>
-            <li>Keep the command running and allow local network access in Chrome when prompted.</li>
-            <li>If Linux stays offline, save your work. Press <strong>Ctrl+Alt+M</strong> (Control+Option+M on Mac), choose <strong>Shut down</strong>, then reopen the connector link.</li>
-          </ol>:<p>Check your network connection. If you’re using a virtual machine, make sure its network adapter is connected.</p>}
-        </>}
+            <li>Open the link in the same Chrome profile. Allow local network access if asked, then come back here. Keep Terminal open.</li>
+          </ol>
+          <details>
+            <summary>Still offline?</summary>
+            <p>Check your computer’s connection and try again. If Linux still can’t reach Debian, save your work. Press <strong>Ctrl+Alt+M</strong> (Control+Option+M on Mac), choose <strong>Shut down</strong> and reopen the connector link.</p>
+          </details>
+        </>:<p>Linux couldn’t reach Debian. Check your connection. If you’re using a virtual machine, make sure its network adapter is connected.</p>}</>}
+      {demo&&canShare&&<button className="setup-link" onClick={()=>document.getElementById('folders-toggle')?.click()}>
+        Shared folders <Icon name="right" size={14}/>
+      </button>}
       <div className="between internet-footer">
         <span>{result&&'Last check '+new Date(result.checkedAt).toLocaleTimeString('en-GB')}</span>
         <button disabled={checking} onClick={()=>void probe(true)}>{checking?'Checking…':'Check again'}</button>

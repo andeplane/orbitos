@@ -32,7 +32,7 @@ Choose **Personalize** on the first or last tour step.
 4. Choose one or more AI providers, or none. The selection is a preference. Signing in is a separate action.
 5. Review [optional applications](docs/images/recommendations.png). Choosing **Finish** opens a document linked to your working notes and any first task. The first task is a record of your goal with no executable steps until you add them. **Skip all** leaves the sample workspace available.
 
-Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. A single supported provider becomes the default for the desktop’s **Assist** button on the connected edition. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
+Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. On a private desktop, choose **Welcome → Connect an agent** to open Codex and sign in with ChatGPT or launch Claude Code and sign in there. **Assist** remembers this choice. Until you choose a client, it uses the single supported provider from your profile, if any. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
 
 ## Start with internet
 
@@ -44,7 +44,7 @@ npx orbitos-connect
 
 Allow local network access if Chrome asks. Use the same browser profile. If a desktop is already running, the new tab connects it and tells you when to switch back. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
 
-Wait for **Network enabled** in the tour. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. In **Personalize**, the connection unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
+Wait for **Network enabled** in the tour. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline · Complete setup** for help. **Share folders** beside it opens the folder setup and lists any active mounts. Older browser disks have a setup shortcut at the top center. In **Personalize**, the connection unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
 
 The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 

@@ -1,20 +1,19 @@
-import {desktopHandoff, setupPower, fullscreen, setupConnectorHelp, connectorStatus} from './startup.js'
+import {beginBoot, desktopHandoff, setupPower, fullscreen, setupConnectorHelp, connectorStatus} from './startup.js'
 import {fitGuestDisplay} from './fullscreen.js'
 import {setupAssistant} from './assist.js'
 import {typeLine} from './keyboard.js'
 import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
-const latest = 3
+const latest = 4
 const version = disk => disk.desktop ?? 1
 const uid = () => crypto.randomUUID()
 const local = () => JSON.parse(localStorage.getItem(key) || 'null')
-const size = n => Math.round(n / 1048576) + ' MiB'
+const size = n => n < 1024 ? n+' bytes' : n < 1048576 ? Math.round(n/1024)+' KiB' : Math.round(n / 1048576) + ' MiB'
 const state = msg => $('state').textContent = msg
-const status = msg => $('status').textContent = msg
+const status = msg => { if ($('status').textContent!==msg) $('status').textContent = msg }
 let active = false, vm, manifest, ready = false
 let current = null
-const introduction = $('intro').textContent
 // A v2 installation may already have an older disk in "other". Preserve the
 // whole chain, in selection order. Only the first entry is opened or exported.
 function disks(record) {
@@ -33,10 +32,19 @@ function check(record) {
   }
   return record
 }
-function progress(done,total,action='') {
+function progress(done,total) {
   $('progress').hidden = false
-  $('progress').value = done / total
-  status(action + size(done) + ' of ' + size(total) + ' · ' + Math.floor(100*done/total) + '%')
+  const fraction = total ? done/total : 0
+  $('progress').value = fraction
+  $('amount').textContent = Math.floor(100*fraction)+'%'
+  $('detail').textContent = size(done)+' of '+size(total)
+}
+function preparing(label,detail='') {
+  status(label)
+  $('milestones').hidden = true
+  $('amount').textContent = ''
+  $('detail').textContent = detail
+  $('progress').removeAttribute('value')
 }
 function report(e) {
   if (e?.name === 'AbortError') return
@@ -53,14 +61,12 @@ function desktopChoices() {
   const upgrade = current && !saved.some(disk=>version(disk)>=latest)
   const targets = saved.slice(1)
   if (upgrade) targets.unshift(null)
-  $('intro').textContent = upgrade
-    ? 'Your saved desktop has an update. After shutdown, choose “Try updated desktop” to keep your existing work.'
-    : introduction
+  $('upgrade-note').hidden = !upgrade || !active
   $('update').hidden = $('switch-hint').hidden = !targets.length
   $('switch-hint').textContent = 'After shutdown, you can choose a desktop. Each keeps its own files and apps.'
   if (!targets.length) return
   $('update-info').textContent = 'Desktop v'+version(current)+' is selected. '+(upgrade
-    ? 'Try the new guided setup on a separate disk. Your existing desktops and files stay here.'
+    ? 'Try the new setup and folder controls on a separate disk. Your existing desktops and files stay here.'
     : 'Each desktop keeps its own files and apps. Switch here after shutdown.')
   const first = $('switch-desktop')
   choices.replaceChildren(first)
@@ -82,6 +88,7 @@ function paint() {
   $('remove').disabled = active || !current
   $('idle').hidden = active
   $('intro').hidden = !active
+  $('configure').classList.toggle('idle',!active)
   desktopChoices()
   $('start').textContent = current ? 'Start OrbitOS' : 'Try again'
   $('usage').textContent = current
@@ -91,7 +98,7 @@ function paint() {
   if (!active) {
     $('progress').hidden = true
     state(current ? 'Powered off' : 'Stopped')
-    status(!$('error').hidden ? 'Startup interrupted' : current ? 'Your desktop is saved in this browser.' : 'Ready to start')
+    preparing(!$('error').hidden ? 'Startup interrupted' : current ? 'Your desktop is saved in this browser.' : 'Ready to start')
   }
 }
 async function setup() {
@@ -128,9 +135,8 @@ async function locked(fn, target) {
   if (active) return
   $('error').hidden = true
   $('error').textContent = ''
-  $('progress').removeAttribute('value')
   $('progress').hidden = false
-  status('Starting OrbitOS…')
+  preparing('Starting OrbitOS…','Startup can take a few minutes.')
   const expected = current?.directory
   const preview = $('preview')
   const cycle = new AbortController()
@@ -179,21 +185,46 @@ async function download(output) {
   const parts = manifest.parts
   const abort = new AbortController()
   const pending = []
-  let offset = 0, sent = 0, loaded = 0
+  let offset = 0, sent = 0, loaded = 0, last = -Infinity
+  // Count all in-flight reads, even if an earlier segment has not arrived.
+  // Roll back discarded bytes on retry. Keep at most three segments in memory.
+  function received(bytes) {
+    if (abort.signal.aborted) return
+    loaded += bytes
+    const now = performance.now()
+    if (now-last<100 && loaded<manifest.bytes && bytes>=0) return
+    last = now
+    progress(loaded,manifest.bytes)
+    if (loaded===manifest.bytes) status('Verifying Linux')
+    else status('Downloading Linux')
+  }
   async function segment(index) {
     const {path,sha256,bytes} = parts[index]
-    if (!/^disk-[0-9]+$/.test(path)) throw Error('Invalid disk filename')
+    if (!/^disk-[0-9]+$/.test(path) || !Number.isSafeInteger(bytes) || bytes<=0 || bytes>32*1024**2)
+      throw Error('Invalid disk segment')
     for (let retry=0; retry<3; retry++) {
+      let read=0
       try {
         const response = await fetch('./media/'+path, {cache:retry?'reload':'default',signal:abort.signal})
         if (!response.ok) throw Error('HTTP '+response.status)
-        const data = await response.arrayBuffer()
+        const data = new Uint8Array(bytes)
+        const reader = response.body.getReader()
+        try {
+          for (;;) {
+            const {done,value} = await reader.read()
+            if (done) break
+            data.set(value,read)
+            read += value.length
+            received(value.length)
+          }
+        } finally { await reader.cancel().catch(()=>{}) }
         const digest = await crypto.subtle.digest('SHA-256', data)
-        if (data.byteLength !== bytes || Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('') !== sha256)
+        if (read !== bytes || Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('') !== sha256)
           throw Error('Disk checksum did not match')
-        return new Uint8Array(data)
+        return data
       } catch (error) {
         if (abort.signal.aborted) throw error
+        received(-read)
         if (retry===2) throw Error('Could not download OrbitOS. '+error.message)
         await new Promise(resolve=>setTimeout(resolve,800))
       }
@@ -210,8 +241,7 @@ async function download(output) {
       if (data.error) throw data.error
       controller.enqueue(data)
       offset++
-      loaded += data.byteLength
-      progress(loaded,manifest.bytes,'Downloading Linux · ')
+      if (offset===parts.length) preparing('Unpacking Linux','Saving your disk in this browser.')
     }
   })
   try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeTo(output) }
@@ -223,7 +253,8 @@ async function install(previous) {
   if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
   if (previous && (manifest.desktop!==latest || !manifest.workspace)) throw Error('The updated desktop could not be verified. Your saved disks are unchanged.')
   if (sharing && manifest.hostfs!==1) throw Error('This image has no folder support yet. Reopen the connector link after the site updates.')
-  status('Downloading OrbitOS · '+size(manifest.bytes))
+  status('Downloading Linux')
+  progress(0,manifest.bytes)
 
   const estimate = await navigator.storage.estimate()
   if (estimate.quota - estimate.usage < 6 * 2 ** 30) throw Error('Allow at least 6 GiB of browser storage. Use a normal profile, not an incognito window.')
@@ -245,7 +276,7 @@ async function install(previous) {
       await workspace(dir, manifest.workspace)
     }
     const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace,hostfs:manifest.hostfs===1}
-    if ([2,latest].includes(manifest.desktop) && manifest.workspace) record.desktop = manifest.desktop
+    if ([2,3,latest].includes(manifest.desktop) && manifest.workspace) record.desktop = manifest.desktop
     if (previous) record.other = previous
     localStorage.setItem(key,JSON.stringify(record))
     return record
@@ -255,7 +286,7 @@ async function install(previous) {
   }
 }
 async function workspace(dir, {sha256,bytes}) {
-  status('Preparing your workspace…')
+  preparing('Preparing your workspace','Adding the OrbitOS apps.')
   if (!/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid workspace checksum.')
   const response = await fetch('./media/workspace-'+sha256+'.gz')
   if (!response.ok) throw Error('Workspace download interrupted. Try again.')
@@ -305,8 +336,7 @@ async function launch() {
   $('desktop-full').classList.toggle('legacy',version(record)<2)
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
-  status('Starting your desktop…')
-  $('progress').removeAttribute('value')
+  preparing('Opening your disk','Startup can take a few minutes.')
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(record.directory)
   await dir.getFileHandle('base.qcow2')
   const guest = vm = await createMachine({
@@ -319,8 +349,10 @@ async function launch() {
   const signal = Promise.withResolvers()
   const detach = []
   try {
-    detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest),
-      desktopHandoff(guest,status,record.workspace), setupPower(record.workspace),
+    const boot = beginBoot()
+    detach.push(boot.stop)
+    detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest,$('quality')),
+      desktopHandoff(guest,boot,record.workspace), setupPower(record),
       guest.on('relay', link => {
         if (net || connection) connectorStatus(link?.state === 'connected' ? 'connected'
           : link?.state === 'connecting' ? 'connecting' : 'lost')
@@ -372,6 +404,7 @@ $('shutdown').onclick=()=>vm?.shutdown().catch(report)
 $('stop').onclick=()=>{ if (confirm('Cut power to the VM? Unsaved changes may be lost.')) vm?.stop() }
 $('save').onclick=()=>locked(async()=>{
   state('Exporting')
+  preparing('Exporting backup')
   const {exportDisk}=await import('./vault.mjs')
   await exportDisk(current,progress)
 })
@@ -382,6 +415,7 @@ $('incoming').onchange=event=>{
   if (!file || current) return
   locked(async()=>{
     state('Restoring')
+    preparing('Restoring backup')
     const {restoreDisk}=await import('./vault.mjs')
     const record=await restoreDisk(file,progress)
     localStorage.setItem(key,JSON.stringify(record))
@@ -399,6 +433,9 @@ setupConnectorHelp()
 fullscreen()
 setup().catch(error=>{
   report(error)
+  $('configure').classList.add('idle')
+  $('intro').hidden = true
+  $('detail').textContent = ''
   $('progress').hidden = true
   status('OrbitOS could not start')
   $('idle').hidden = false

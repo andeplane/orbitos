@@ -53,3 +53,19 @@ The desktop takes the entire tab. Use the top bar icon to toggle full screen. Pr
 **Assistant** (Ctrl+Shift+A) opens an input panel for a focused Linux terminal. **Dictate** (Ctrl+Shift+Space) is optional and depends on browser speech recognition. Review the text and confirm the destination. The panel never presses Enter. A browser speech service may process microphone audio. Do not dictate passwords or access codes.
 
 The full VM needs OPFS, Web Locks, Wasm threads, service workers and cross-origin isolation. Desktop Chrome is the reference browser. Touchscreens, embedded browsers and in-car browsers have varying memory limits and permission policies. Test only when parked.
+
+## Browser performance
+
+The Pages desktop starts in **Faster** mode. Press **Ctrl+Alt+M** and choose **Display → Sharper** to request a larger virtual screen. The setting applies across saved disks in this browser profile.
+
+For a repeatable check, run these from the project root with Node 22 and Chrome. Set `CHROME` to your Chrome executable if it is outside the default install location.
+
+```sh
+npm ci --prefix deploy/browser64
+node deploy/browser64/screen.bench.mjs
+node deploy/browser64/benchmark.mjs
+```
+
+The first benchmark uses synthetic 32-bit framebuffers. It measures the time to scan and submit each update to a canvas. Pass a previous copy of `screen.js` as an argument for a direct comparison.
+
+The second benchmark opens the public Pages site in a disposable Chrome profile and downloads a full Linux image. Allow several minutes and at least 6 GiB of free browser storage. It times the first visible response to F3 and Escape in the Linux workspace. Discard the first pair as warmup and compare the medians on the same machine. Set `ORBIT_PROOF` to a folder for screenshots. A fresh test starts offline and needs no account.

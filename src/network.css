@@ -1,4 +1,4 @@
-#bar #internet-toggle {
+#bar #internet-toggle, #bar #folders-toggle {
   white-space:nowrap;
   font-weight:550;
   color:white;
@@ -11,14 +11,23 @@
 }
 #internet-toggle .symbol svg { stroke-width:2.6 }
 #internet-toggle[data-state=warning] svg { color:#ffdc91 }
-#internet-toggle .internet-help { text-decoration:underline; text-underline-offset:3px }
-#bar:has(#internet-panel:popover-open) #internet-toggle { background:#ffffff20 }
-#internet-panel {
+#internet-toggle .internet-help {
+  color:#29224f;
+  background:#e8e3ff;
+  border-radius:5px;
+  padding:2px 8px;
+  margin-right:-4px;
+  font-weight:620;
+}
+#internet-toggle:hover .internet-help { background:white }
+#internet-toggle .internet-short { display:none }
+#bar:has(#internet-panel:popover-open) #internet-toggle, #bar:has(#folders-panel:popover-open) #folders-toggle { background:#ffffff20 }
+.setup-panel {
   position:fixed;
   inset:42px clamp(8px,9vw,160px) auto auto;
   margin:0;
   padding:15px 19px 17px;
-  width:min(360px,100vw - 16px);
+  width:min(384px,100vw - 16px);
   max-height:calc(100dvh - 54px);
   overflow:auto;
   border:0;
@@ -30,22 +39,45 @@
   line-height:1.5;
   user-select:text;
 }
-#internet-panel p { font-size:14px; line-height:1.5; margin-top:8px }
-#internet-panel ol { padding-left:20px; margin:12px 0 0 }
-#internet-panel li+li { margin-top:9px }
-#internet-panel li::marker { font-weight:600; color:var(--accent) }
-#internet-panel code {
+.setup-panel p { font-size:14px; line-height:1.5; margin-top:8px }
+.setup-panel ol { padding-left:20px; margin:12px 0 0 }
+.setup-panel li+li { margin-top:9px }
+.setup-panel li::marker { font-weight:600; color:var(--accent) }
+.setup-panel code {
   display:block;
   padding:8px 10px;
   margin:7px 0;
   background:#eeedf8;
   border-radius:6px;
   user-select:all;
+  overflow-wrap:anywhere;
   font:13px/1.4 var(--mono);
 }
-#bar #internet-panel button { font-size:13px; color:var(--accent); font-weight:600; background:var(--faint) }
-#bar #internet-panel button:not(:disabled):hover { background:#e5e2f8 }
-#bar #internet-panel button[aria-label] { width:30px; color:var(--ink); background:transparent; margin-right:-5px }
+#bar .setup-panel button { font-size:13px; color:var(--accent); font-weight:600; background:var(--faint) }
+#bar .setup-panel button:not(:disabled):hover { background:#e5e2f8 }
+#bar .setup-panel button[aria-label] { width:30px; color:var(--ink); background:transparent; margin-right:-5px }
+.setup-panel details { margin-top:12px }
+.setup-panel summary { cursor:pointer; font-weight:600; color:var(--accent); padding:4px 0 }
+.setup-panel summary:hover { text-decoration:underline; text-underline-offset:3px }
+.setup-panel .setup-requirements { font-size:12px; color:var(--muted); margin-top:14px }
+#bar .setup-panel .setup-link {
+  margin-top:9px;
+  background:transparent;
+  padding-left:0;
+  font-size:14px;
+}
+#bar .mount-list button {
+  width:100%;
+  height:auto;
+  padding:10px 5px;
+  background:transparent;
+  text-align:left;
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+}
+.mount-list button span:first-of-type { margin-right:auto; color:var(--ink); overflow-wrap:anywhere }
+.mount-list button span:nth-of-type(2) { white-space:nowrap }
+.mount-list small { display:block; font-size:12px; font-weight:400; color:var(--muted) }
 .internet-footer {
   margin-top:16px;
   padding-top:12px;
@@ -80,6 +112,7 @@
   color:#302869;
   background:#fff;
   user-select:all;
+  overflow-wrap:anywhere;
   cursor:text;
 }
 .install-check {
@@ -121,17 +154,25 @@
   .install-connect { display:flex; flex-direction:column; align-items:stretch }
   .install-check button { width:100% }
 }
-@media(max-width:1010px) {
+@media(max-width:1290px) {
   #bar:has(#internet-toggle) .kernel.ready { display:none }
-  #bar:has(#internet-toggle) button { padding-inline:6px }
+  #bar:has(#internet-toggle) > button { padding-inline:6px }
 }
-@media(max-width:900px) {
+@media(max-width:1100px) {
+  #bar:has(#internet-toggle) .menu:nth-child(-n+3) { display:none }
+}
+@media(max-width:940px) {
   #bar:has(#internet-toggle) .menu { display:none }
 }
-@media(max-width:560px) {
-  #internet-panel { right:8px }
+@media(max-width:740px) {
   #bar:has(#internet-toggle) time, #bar:has(#internet-toggle) .kernel { display:none }
 }
-@media(max-width:350px) {
-  #internet-toggle .internet-help { display:none }
+@media(max-width:580px) {
+  .setup-panel { right:8px }
+  #internet-toggle .internet-label, #internet-toggle .internet-help { display:none }
+  #internet-toggle .internet-short { display:inline }
+}
+@media(max-width:390px) {
+  #folders-toggle span { display:none }
+  #bar #folders-toggle { width:32px }
 }

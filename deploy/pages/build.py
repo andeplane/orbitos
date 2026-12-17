@@ -102,7 +102,7 @@ def split_disk(archive, site, expected):
     workspace = {"sha256": digest, "bytes": starter.stat().st_size}
     starter.rename(media / f"workspace-{digest}.gz")
     manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
-                "parts": parts, "workspace": workspace, "hostfs": 1, "desktop": 3}
+                "parts": parts, "workspace": workspace, "hostfs": 1, "desktop": 4}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 

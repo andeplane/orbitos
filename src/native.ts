@@ -67,7 +67,15 @@ export async function bindLinux(draw:()=>void){
     try{return await remote(name,args)}
     finally{if(meta.mutates)await refresh(true)}
   }
-  setInterval(()=>{if(!document.hidden)void refresh()},1250)
+  // Avoid repeated service requests while an emulated desktop sits idle.
+  // Mutations refresh immediately, with faster checks for active tasks.
+  let lastCheck=performance.now()
+  setInterval(()=>{
+    if(document.hidden||refreshing)return
+    if(document.documentElement.classList.contains('browser-vm') && !status.activeTasks?.length && performance.now()-lastCheck<4900)return
+    lastCheck=performance.now()
+    void refresh()
+  },1250)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh()})
   return {register,commands,run,read:(name:string,args?:object)=>core.run(name,args),
     start:()=>refresh(),get state(){return core.state},

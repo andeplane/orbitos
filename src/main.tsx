@@ -12,6 +12,7 @@ import {Icon} from './Icon'
 import {Palette} from './Palette'
 import {Editor} from './Editor'
 import {Network,NetworkProvider} from './Network'
+import {FolderMenu,FolderProvider,HostFolders} from './Folders'
 import {Apps} from './Apps'
 import {Welcome} from './Welcome'
 import {tourSteps,type TourStep} from './Tour'
@@ -52,12 +53,21 @@ const list=()=>system.state.objects
 const get=(id?:string)=>list().find(o=>o.id===id)
 const byRef=(o:Item)=>o.refs.map(id=>get(id)!).filter(Boolean)
 const platform=native?await run('desktop.platform'):null
+const hasShares=native&&system.commands.some(c=>c.name==='mounts.list')
 if(platform?.demo)document.documentElement.classList.add('browser-vm')
 let route:Route={view:'collection',id:get(platform?.profile?.documentId)?.id??list()[0]?.id}
 const previous:Route[]=[]
 let modal:Modal|undefined=platform?.firstRun?{kind:'welcome'}:undefined
 let hidden=false,zoom=false,sidebar=innerWidth>760
 let position:{x:number,y:number}|undefined
+// The command state owns the coordinates. Moving a window only changes two
+// styles, so avoid rebuilding its contents on every pointer frame.
+function place(next?:typeof position){
+  position=next
+  const w=document.getElementById('window')!
+  w.style.left=next?next.x+'px':''
+  w.style.top=next?next.y+'px':''
+}
 let toast='',timer:number
 let bridge='',disconnect=()=>{}
 let consoleText=(native?'Native Debian   /   Bash · Commands run as your Linux user':'Buildroot preview   /   BusyBox shell')+'\nTry uname -a or orbit system.describe\n\n'
@@ -68,7 +78,10 @@ const views=new Map<string,string>()
 let filter=''
 let query=''
 const selected=()=>get(route.id)
-function draw(){flushSync(()=>root.render(native?<NetworkProvider run={run}><Desktop/></NetworkProvider>:<Desktop/>))}
+function draw(){
+  const desktop=hasShares?<FolderProvider run={run}><Desktop/></FolderProvider>:<Desktop/>
+  flushSync(()=>root.render(native?<NetworkProvider run={run}>{desktop}</NetworkProvider>:desktop))
+}
 function flash(text:string){
   clearTimeout(timer)
   toast=text
@@ -132,6 +145,10 @@ if(native)register('ui.network','Show the internet status and connection help.',
   document.getElementById('internet-panel')?.showPopover()
   return true
 })
+if(hasShares)register('ui.folders','Show shared host folders and mount instructions.',{},[],()=>{
+  document.getElementById('folders-panel')?.showPopover()
+  return true
+})
 register('ui.open','Open an object in the workspace.',{id:str},['id'],({id})=>{
   system.read('object.get',{id})
   return go({view:'collection',id})
@@ -146,12 +163,13 @@ register('ui.window','Close, reopen, zoom, move or toggle the sidebar.',
   if(action==='move'){
     if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Provide x and y in screen pixels')
     const w=document.getElementById('window')!
-    position={x:Math.max(0,Math.min(innerWidth-w.offsetWidth,x)),y:Math.max(38,Math.min(innerHeight-80,y))}
+    place({x:Math.max(0,Math.min(innerWidth-w.offsetWidth,x)),y:Math.max(38,Math.min(innerHeight-80,y))})
+    if(!hidden)return {hidden,sidebar,zoom,position}
   }
   if(action==='sidebar')sidebar=!sidebar
-  if(action==='zoom'){zoom=!zoom;position=undefined}
+  if(action==='zoom'){zoom=!zoom;place()}
   hidden=['minimize','close'].includes(action)
-  if(action==='close'){zoom=false;position=undefined}
+  if(action==='close'){zoom=false;place()}
   draw()
   return {hidden,sidebar,zoom,position}
 })
@@ -209,7 +227,8 @@ function Topbar(){
     {storage==='Memory'&&<button onClick={()=>view('settings')}>Unsaved session</button>}
     {bridge&&<button onClick={()=>view('settings')}>MCP · {bridge}</button>}
     <button className={'kernel '+linux} onClick={()=>view(linux==='failed'?'settings':'terminal')}>{(!native||linux!=='ready')&&<i/>}{linux==='ready'?(native?'Debian 64-bit':'Linux preview'):linux==='starting'?'Booting Linux':'Linux stopped'}</button>
-    {native&&<Network demo={platform.demo}/>}
+    {native&&<Network demo={platform.demo} canShare={hasShares}/>}
+    {hasShares&&<FolderMenu demo={platform.demo}/>}
     <button aria-label="Search commands" onClick={()=>palette()}><Icon name="search" size={17}/></button>
     <Clock/>
   </header>
@@ -226,44 +245,6 @@ function Launcher(){
     })}
   </nav>
 }
-type HostFolder={name:string,path:string,writable:boolean}
-function HostFolders(){
-  const [folders,setFolders]=useState<HostFolder[]>([])
-  useEffect(()=>{
-    let live=true, busy=false
-    const update=async()=>{
-      if(busy||document.hidden)return
-      busy=true
-      try{
-        const result=await run('mounts.list')
-        if(live)setFolders(result)
-      }catch{if(live)setFolders([])}
-      finally{busy=false}
-    }
-    void update()
-    const timer=setInterval(update,20000)
-    document.addEventListener('visibilitychange',update)
-    window.addEventListener('focus',update)
-    return ()=>{
-      live=false
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange',update)
-      window.removeEventListener('focus',update)
-    }
-  },[])
-  if(!folders.length)return null
-  return <>
-    <div className="rail-heading">My Computer</div>
-    <nav aria-label="My Computer">
-      {folders.map(({name,path,writable})=><button key={name} title={path} onClick={()=>action('mounts.open',{name})}>
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-          <path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
-        </svg>
-        <span>{name}</span><small style={{flexShrink:0}}>{writable?'Read/write':'Read only'}</small>
-      </button>)}
-    </nav>
-  </>
-}
 function Sidebar(){
   return <aside id="rail">
     <div className="lights" onPointerDown={drag} onDoubleClick={()=>win('zoom')}>
@@ -275,7 +256,7 @@ function Sidebar(){
         {(['collection','tasks','graph','ide','history'] as Tab[]).map(t=><button key={t} className={!selected()&&route.view===t?'chosen':''} onClick={()=>view(t)}>
           <Icon name={t==='ide'?'code':t}/>{tabs[t]}{t==='tasks'&&<small>{list().filter(i=>i.type==='task'&&i.status!=='done').length}</small>}</button>)}
       </nav>
-      {native&&system.commands.some(c=>c.name==='mounts.list')&&<HostFolders/>}
+      {hasShares&&<HostFolders open={name=>void action('mounts.open',{name})}/>}
       <div className="rail-heading">Documents<button title="New document" onClick={()=>newItem()}><Icon name="plus" size={16}/></button></div>
       <nav aria-label="Documents">{list().filter(o=>o.type==='document').map(o=>
         <button key={o.id} data-open={o.id} className={route.id===o.id?'chosen':''} onClick={()=>open(o.id)}><Icon name="document" size={17}/><span>{o.title}</span></button>)}
@@ -527,7 +508,7 @@ function Desktop(){
   const item=selected()
   return <>
     <Topbar/>
-    <main id="window" className={(zoom?'zoom ':'')+(sidebar?'hasRail':'')} hidden={hidden} style={position?{left:position.x,top:position.y}:undefined}>
+    <main id="window" className={(zoom?'zoom ':'')+(sidebar?'hasRail':'')} hidden={hidden}>
       {sidebar&&<Sidebar/>}
       <section id="paper">
         <Toolbar item={item}/>
@@ -553,8 +534,8 @@ window.addEventListener('keydown',e=>{
   if(!modal&&e.altKey&&e.key==='ArrowLeft'){e.preventDefault();void action('ui.back')}
 })
 const compact=matchMedia('(max-width:760px)')
-compact.addEventListener('change',e=>{sidebar=!e.matches;position=undefined;draw()})
-window.addEventListener('resize',()=>{if(position){position=undefined;draw()}})
+compact.addEventListener('change',e=>{sidebar=!e.matches;place();draw()})
+window.addEventListener('resize',()=>{if(position)place()})
 if(!native)disconnect=connectBridge({run,commands:system.commands,onStatus:(state:string,{write}:{write:boolean})=>{
   bridge=state==='connected'?(write?'read and edit':'read only'):''
   draw()

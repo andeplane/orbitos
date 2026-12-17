@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>OrbitOS</title>
+  <title>OrbitOS · A Linux desktop in your browser</title>
+  <meta name="description" content="Boot a real Debian computer in this tab. Use Linux apps and work with AI agents through the same commands.">
   <link rel="icon" href="./mark.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./assist.css">
@@ -16,21 +17,35 @@
       <button id="immersive" aria-label="Full screen" title="Full screen" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
       </button>
+      <div class="wordmark">
+        <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
+        OrbitOS
+      </div>
       <nav class="boot-links" aria-label="OrbitOS guides">
         <a href="./docs/start/" target="_blank" rel="noopener">Get started</a>
         <a href="./docs/run/" target="_blank" rel="noopener">Run it yourself</a>
         <a href="https://github.com/andeplane/orbitos" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
       <div class="splash">
-        <div class="wordmark">
-          <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4"><circle cx="32" cy="32" r="17"/><ellipse cx="32" cy="32" rx="29" ry="9" transform="rotate(-32 32 32)"/></svg>
-          <h1>OrbitOS</h1>
+        <div class="opening">
+          <h1>A Linux computer<br>in your browser.</h1>
+          <p id="intro">Welcome to OrbitOS. Open Linux apps, write code and run tasks in this tab. Try the examples to see how an AI agent can work on the same desktop.</p>
+          <div id="activity">
+            <div class="progress-heading"><strong id="status" role="status">Starting OrbitOS…</strong><span id="amount"></span></div>
+            <progress id="progress" aria-labelledby="status" max="1"></progress>
+            <div id="milestones" hidden>
+              <ol aria-label="Startup steps">
+                <li>Machine</li><li>Linux</li><li>Desktop</li><li>Workspace</li>
+              </ol>
+            </div>
+            <div class="progress-foot">
+              <span id="detail">Startup can take a few minutes.</span>
+              <button id="reveal" hidden>Show Linux now</button>
+            </div>
+          </div>
+          <p id="upgrade-note" hidden>Desktop update available. Choose “Try updated desktop” after shutdown.</p>
         </div>
-        <p id="intro">A Linux desktop where you and your AI agents use the same commands.</p>
         <section id="preview" aria-label="Interactive preview with sample data" hidden></section>
-        <progress id="progress" aria-label="Startup progress" max="1"></progress>
-        <p id="status" role="status">Starting OrbitOS…</p>
-        <button id="reveal" hidden>Show Linux now</button>
         <div id="idle" hidden>
           <button id="start">Start OrbitOS</button>
           <section id="update" hidden>
@@ -58,6 +73,11 @@
       <div id="viewport">
         <canvas id="screen" tabindex="0" aria-label="OrbitOS desktop" aria-keyshortcuts="Control+Alt+M"></canvas>
       </div>
+      <button id="quick-setup" aria-haspopup="dialog" aria-controls="power" aria-label="Complete setup · Internet and shared folders" hidden>
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8q10-9 20 0M6 12q6-6 12 0M9 16q3-3 6 0M12 20h.1"/></svg>
+        <span>Complete setup</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8Z"/></svg>
+      </button>
       <button id="desktop-full" aria-label="Full screen" title="Full screen" hidden>
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path class="enter" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
@@ -71,9 +91,29 @@
             <summary><span id="network" aria-live="polite" aria-atomic="true">Internet off</span> · <span id="network-action">How to fix</span></summary>
             <p id="network-tip"></p>
           </details>
+          <details id="folder-help" class="connector">
+            <summary>Share folders from this computer</summary>
+            <div id="mount-instructions">
+              <p>Save your work and shut down OrbitOS. Stop any connector with Ctrl+C. On macOS or Linux, run this from a project with docs and src folders. Both are shared read-only.</p>
+              <div class="connector-command">
+                <code tabindex="0">npx orbitos-connect --mount docs=./docs --mount src=./src</code>
+                <button type="button" data-copy-connector aria-label="Copy folder command">Copy</button>
+              </div>
+              <span role="status" class="copy-result"></span>
+              <p>Use Node.js 22+ and Python 3.9+. Open the new link in this profile. Look in <strong>/mnt/host</strong>. Only share folders you trust apps and agents to read.</p>
+            </div>
+            <p id="mount-upgrade" hidden>This saved disk needs the folder driver. Shut down and choose an updated desktop. Your original disk stays here.</p>
+          </details>
           <a id="open-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open ChatGPT in this browser <span aria-hidden="true">↗</span></a>
+          <a id="agent-guide" href="./docs/run/#agent" target="_blank" rel="noopener noreferrer">Set up a private agent <span aria-hidden="true">↗</span></a>
           <button id="full" type="button">Full screen</button>
           <button id="app-full" type="button" hidden>Toggle app full screen (F11)</button>
+          <label class="quality">Display
+            <select id="quality">
+              <option value="fast">Faster</option>
+              <option value="sharp">Sharper</option>
+            </select>
+          </label>
           <button id="shutdown" type="button">Shut down</button>
           <p id="switch-hint" hidden>After shutdown, you can switch desktops and keep both disks.</p>
           <button id="stop" type="button">Force power off</button>

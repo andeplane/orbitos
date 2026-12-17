@@ -30,7 +30,7 @@ function metadata(record) {
     'Invalid machine name.')
   // Never import application preferences, credentials or an arbitrary URL.
   return { uuid, directory, name, version, arch, ...(record.hostfs===true ? {hostfs:true,workspace:true} : {}),
-    ...(record.desktop===2 || record.desktop===3 ? {desktop:record.desktop} : {}) }
+    ...([2,3,4].includes(record.desktop) ? {desktop:record.desktop} : {}) }
 }
 
 function validSegment(name) {

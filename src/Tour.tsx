@@ -33,6 +33,46 @@ function Sky({hour,choose,demo}:Pick<Props,'hour'|'choose'|'demo'>) {
   </>
 }
 
+function AgentSetup({run,demo,onClose}:Pick<Props,'run'|'demo'|'onClose'>) {
+  const [pending,setPending]=useState('')
+  const [error,setError]=useState('')
+  async function connect(provider:'codex'|'claude') {
+    if(demo||pending)return
+    setPending(provider)
+    setError('')
+    try{
+      const result=await run('desktop.connectAgent',{provider})
+      if(!result?.started)throw Error()
+      onClose()
+    }catch{
+      setError('Couldn’t open Orbit Assist. Check that it’s installed on this desktop, then try again.')
+      setPending('')
+    }
+  }
+  return <>
+    <p>Ask Codex or Claude Code to read your notes, edit a file or work through a task in OrbitOS.</p>
+    {demo ? <>
+      <p className="tour-host"><strong>Use a private desktop for sign-in</strong>
+        This demo shares browser storage with other projects. Connecting the internet doesn’t make it private.</p>
+      <p>Press <kbd>Ctrl+Alt+M</kbd> (Control+Option+M on Mac) and choose <strong>Set up a private agent</strong>. The guide opens in your regular browser.</p>
+      <p className="welcome-hint">Your private desktop starts with its own disk. This one stays here.</p>
+    </> : <>
+      <p>Choose your <strong>Assist</strong> shortcut. In Terminal, confirm installation if needed and sign in directly with the app. If you’re already signed in, it can use that session.</p>
+      <div className="agent-choices">
+        <button type="button" disabled={!!pending} onClick={()=>connect('codex')}>
+          <Icon name="terminal"/><span><strong>{pending==='codex'?'Opening Codex…':'Open Codex'}</strong>Sign in with ChatGPT</span><Icon name="right"/>
+        </button>
+        <button type="button" disabled={!!pending} onClick={()=>connect('claude')}>
+          <Icon name="terminal"/><span><strong>{pending==='claude'?'Opening Claude Code…':'Open Claude Code'}</strong>Sign in inside Claude Code</span><Icon name="right"/>
+        </button>
+      </div>
+      <p className="welcome-hint">The agent starts in <code>~/Orbit</code> and can access files available to your Linux account. Review its permission requests.</p>
+      {error&&<p className="bad" role="alert">{error}</p>}
+    </>}
+    <p className="tour-host"><strong>Try asking</strong>Use the orbit CLI to summarize my open tasks without changing anything.</p>
+  </>
+}
+
 function Chat({hour,run,demo,go}:Pick<Props,'hour'|'run'|'demo'|'go'>) {
   const {result}=useNetwork()
   const [opening,setOpening]=useState(false)
@@ -89,14 +129,16 @@ export function Tour({step,go,hour,choose,run,demo,hasNotes,onClose,personalize}
   const heading=useRef<HTMLHeadingElement>(null)
   const scroll=useRef<HTMLDivElement>(null)
   const [error,setError]=useState('')
+  const [agent,setAgent]=useState(false)
   const first=step==='sky', last=step==='chatgpt'
   useLayoutEffect(()=>{
     if(scroll.current)scroll.current.scrollTop=0
     heading.current?.focus({preventScroll:true})
     setError('')
-  },[step])
+  },[step,agent])
 
   async function next(){
+    if(agent)return setAgent(false)
     if(first)return go('network')
     if(!last)return go('chatgpt')
     if(hasNotes){
@@ -108,9 +150,13 @@ export function Tour({step,go,hour,choose,run,demo,hasNotes,onClose,personalize}
   const label=first?'Next':last?(hasNotes?'Open field notes':'Go to desktop'):result?.online?'Continue':'Skip for now'
   return <form className="welcome tour" aria-labelledby="welcome-title" onSubmit={e=>{e.preventDefault();void next()}}>
     <div className="welcome-scroll" ref={scroll}>
-      {first&&<div className="welcome-sky"><Icon name="orbit" size={42}/>OrbitOS</div>}
+      {first&&!agent&&<div className="welcome-sky"><Icon name="orbit" size={42}/>OrbitOS</div>}
       <div className="welcome-content">
-        <h2 ref={heading} id="welcome-title" tabIndex={-1}>{titles[step]}</h2>
+        <h2 ref={heading} id="welcome-title" tabIndex={-1}>{agent?'Connect an agent':titles[step]}</h2>
+        {agent?<AgentSetup run={run} demo={demo} onClose={onClose}/>:<>
+        {(first||last)&&<button className="welcome-solo" type="button" onClick={()=>setAgent(true)}>
+          <Icon name="terminal" size={16}/>Connect an agent<Icon name="right" size={15}/>
+        </button>}
         {first&&<Sky demo={demo} hour={hour} choose={choose}/>}
         {step==='network'&&<>
           <p>Internet access lets you open ChatGPT in Firefox and install apps. You can explore your notes and run Linux tasks offline.</p>
@@ -123,14 +169,18 @@ export function Tour({step,go,hour,choose,run,demo,hasNotes,onClose,personalize}
         </>}
         {last&&<Chat run={run} demo={demo} go={go} hour={hour}/>}
         {error&&<p className="bad" role="alert">{error}</p>}
+        </>}
       </div>
     </div>
-    <footer>
+    {agent?<footer>
+      <button type="button" onClick={()=>setAgent(false)}><Icon name="left" size={15}/>Back</button>
+      <button type="button" className="welcome-skip" onClick={onClose}>Go to desktop</button>
+    </footer>:<footer>
       {!first&&<button type="button" onClick={()=>go(last?'network':'sky')}><Icon name="left" size={15}/>Back</button>}
       <span className="welcome-progress">Tour {tourSteps.indexOf(step)+1} of {tourSteps.length}</span>
       <button type="button" className="welcome-skip" onClick={onClose}>Skip all</button>
       {step!=='network'&&<button type="button" onClick={personalize}>Personalize</button>}
       <button type="submit" className={last&&result?.online?'tour-secondary':'primary'}>{label}</button>
-    </footer>
+    </footer>}
   </form>
 }

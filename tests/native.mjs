@@ -334,11 +334,35 @@ async function test() {
   assert.match(cli('object.get',{id:'machine'}).body,/Linux/)
   console.log('PASS Unix CLI, stdin, UTF-8, native file exchange and real Linux task.')
 
+  const agentArgs = join(home,'assist-args')
+  const preference = join(home,'.local/share/orbitos/assist-provider')
+  writeFileSync(join(bin,'orbit-assist'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/assist.tmp"\nmv "$HOME/assist.tmp" "$HOME/assist-args"\n', {mode:0o700})
+  async function checkAssist(command,args,provider) {
+    assert.deepEqual(cli(command,args),{started:'orbit-assist'})
+    for (let i=0;i<100&&!existsSync(agentArgs);i++) await delay(20)
+    assert.equal(readFileSync(agentArgs,'utf8'),'--window\n'+provider+'\n')
+    rmSync(agentArgs)
+  }
+  for (const args of [{},{provider:'other'},{provider:['codex']},{provider:'codex',token:'invalid'}]) {
+    assert.equal(spawnSync(tool,['desktop.connectAgent',JSON.stringify(args)],options).status,1)
+  }
+  assert.ok(!existsSync(agentArgs) && !existsSync(preference))
+  cli('desktop.personalize',{providers:'Anthropic'})
+  await checkAssist('desktop.assist',{},'claude')
+  await checkAssist('desktop.connectAgent',{provider:'codex'},'codex')
+  assert.equal(statSync(preference).mode & 0o777,0o600)
+  assert.equal(readFileSync(preference,'utf8'),'codex\n')
+  await checkAssist('desktop.assist',{provider:'claude'},'claude')
+  await checkAssist('desktop.assist',{},'codex')
+  assert.equal(cli('desktop.platform').profile.providers,'Anthropic')
+
   const final = cli('object.get',{id:'outlook'}).body
   await stop()
   delete options.env.XDG_RUNTIME_DIR
   await start(false)
   assert.equal(cli('object.get',{id:'outlook'}).body,final)
+  await checkAssist('desktop.assist',{},'codex')
+  console.log('PASS Assist remembers the chosen provider across restarts and preserves one-off overrides.')
   console.log('PASS Persistent workspace after restart on the fallback socket.')
 }
 

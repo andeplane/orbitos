@@ -197,14 +197,27 @@ register('desktop.welcome','Record the welcome screen as completed.',{},[],()=>{
   atomic(welcomed,'done\n')
   return true
 })
+const agentFile=join(state,'assist-provider')
+const agentSchema={provider:{type:'string',enum:['codex','claude']}}
 register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
-  {provider:{type:'string',enum:['codex','claude']}},[],({provider})=>{
+  agentSchema,[],({provider})=>{
     if(demo) throw Error('Coding assistants are disabled in this demo. Use the local launcher or a native VM.')
+    if(!provider&&existsSync(agentFile)){
+      const saved=readFileSync(agentFile,'utf8').trim()
+      if(agentSchema.provider.enum.includes(saved))provider=saved
+    }
     if(!provider){
       const choices=(currentProfile()?.providers||'').split(',').filter(v=>['OpenAI','Anthropic'].includes(v))
       if(choices.length===1)provider=choices[0]==='OpenAI'?'codex':'claude'
     }
     return launch('orbit-assist',provider?['--window',provider]:['--window'])
+  })
+register('desktop.connectAgent','Open the selected assistant and remember it for future Assist sessions.',
+  agentSchema,['provider'],async({provider})=>{
+    const result=await run('desktop.assist',{provider})
+    // The client handles sign-in. Only the launcher preference belongs here.
+    atomic(agentFile,provider+'\n')
+    return result
   })
 register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screenshots. The PNG remains local.',{},[],async()=>{
   const {stdout}=await exec('orbit-screenshot',[],{timeout:20000})

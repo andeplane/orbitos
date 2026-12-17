@@ -14,6 +14,7 @@ import {Editor} from './Editor'
 import {Network,NetworkProvider} from './Network'
 import {Apps} from './Apps'
 import {Welcome} from './Welcome'
+import {tourSteps,type TourStep} from './Tour'
 import {IDE,findInIDE} from './IDE'
 import {isLinuxSession as native,bindLinux} from './native'
 import type {Item,Command,Run} from './types'
@@ -29,7 +30,7 @@ const tabs={collection:'All objects',tasks:'Tasks',graph:'Object graph',history:
 type Tab=keyof typeof tabs
 const labels={document:'Document',table:'Table',task:'Task',record:'Record',note:'Note'}
 const statusText={todo:'To do',running:'Running',blocked:'Blocked',done:'Done'}
-type Modal={kind:'welcome'|'create'|'edit'|'link'|'import'|'delete'|'palette',id?:string,initial?:string,type?:Item['type']}
+type Modal={kind:'welcome'|'create'|'edit'|'link'|'import'|'delete'|'palette',id?:string,initial?:string,type?:Item['type'],tour?:TourStep}
 type Route={view:Tab,id?:string}
 const mount=document.getElementById('root')!
 const root=createRoot(mount)
@@ -123,7 +124,10 @@ register('ide.find','Find a literal string in the open editor.',{query:str},[],(
 if(!native)register('ide.server','Open your local code-server container on port 8443.',{},[],()=>{
   window.open('http://127.0.0.1:8443/','_blank','noopener,noreferrer');return true
 })
-if(native)register('ui.welcome','Explore roles and recommended applications.',{},[],()=>{popup({kind:'welcome'});return true})
+if(native)register('ui.welcome','Take the quick tour or personalize this workspace.',{},[],()=>{popup({kind:'welcome'});return true})
+if(native)register('ui.tour','Show a lesson about sample readings, internet access or ChatGPT.',{step:oneOf(...tourSteps)},[],({step='sky'})=>{
+  popup({kind:'welcome',tour:step});return true
+})
 if(native)register('ui.network','Show the internet status and connection help.',{},[],()=>{
   document.getElementById('internet-panel')?.showPopover()
   return true
@@ -200,7 +204,7 @@ function Topbar(){
     <button className="menu" onClick={()=>view('collection')}>Workspace</button>
     <button className="menu" onClick={()=>palette()}>Commands</button>
     {native&&<button className="menu" onClick={()=>action('ui.welcome')}>Welcome</button>}
-    {native&&<button className="menu" onClick={()=>action(platform.demo?'ui.welcome':'desktop.assist')}>Assist</button>}
+    {native&&<button className="menu" onClick={()=>platform.demo?action('ui.tour',{step:'chatgpt'}):action('desktop.assist')}>Assist</button>}
     <div className="grow"/>
     {storage==='Memory'&&<button onClick={()=>view('settings')}>Unsaved session</button>}
     {bridge&&<button onClick={()=>view('settings')}>MCP · {bridge}</button>}
@@ -515,7 +519,7 @@ function Panel({spec}:{spec:Modal}){
   const ref=useRef<HTMLDialogElement>(null)
   useLayoutEffect(()=>{ref.current!.showModal()},[])
   return <dialog id="panel" ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
-    {spec.kind==='welcome'?<Welcome run={run} onClose={close}/>:spec.kind==='palette'?<Palette current={selected()} objects={list()} commands={system.commands} initial={spec.initial} run={run} close={close}/>:
+    {spec.kind==='welcome'?<Welcome run={run} demo={platform.demo} initial={spec.tour} hasNotes={get('survey')?.type==='document'} onClose={close}/>:spec.kind==='palette'?<Palette current={selected()} objects={list()} commands={system.commands} initial={spec.initial} run={run} close={close}/>:
       <Editor mode={spec.kind} item={get(spec.id)} objects={list()} revision={system.state.revision} defaultType={spec.type} run={run} close={close}/>}
   </dialog>
 }

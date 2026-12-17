@@ -16,7 +16,7 @@ type Job={running:boolean,items:{app:string,status:'queued'|'installing'|'instal
 type Props={run:Run,demo:boolean,recommended?:AppId[]}
 const message=(err:unknown)=>err instanceof Error?err.message:String(err)
 
-function InstallNetwork({demo}:{demo:boolean}) {
+export function InstallNetwork({demo}:{demo:boolean}) {
   const {result,checking,probe}=useNetwork()
   useEffect(()=>{
     // Poll more often while waiting for the computer's connector. The Linux
@@ -35,7 +35,7 @@ function InstallNetwork({demo}:{demo:boolean}) {
     {demo ? <>
       <p>Run this in <strong>your computer’s terminal</strong>, outside OrbitOS.</p>
       <code>npx orbitos-connect</code>
-      <p>Allow local network access in Chrome, then return here. Keep Terminal open.</p>
+      <p>Follow the link in Chrome. Allow local network access if asked, then return here. Keep Terminal open.</p>
     </> : <p>{result===undefined?'Checking network access…':'Linux couldn’t reach Debian. Downloads may fail.'}</p>}
     <div className="install-check">
       {demo && <span role="status">{checking?'Checking internet…':result===null?'Check unavailable':'Waiting for network'}</span>}

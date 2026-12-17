@@ -15,7 +15,7 @@ const disk = gzipSync(Buffer.concat([Buffer.from('514649fb','hex'), Buffer.alloc
 const part = {path:'disk-000', bytes:disk.length, sha256:createHash('sha256').update(disk).digest('hex')}
 const layer = gzipSync('sample workspace')
 const workspace = {bytes:layer.length,sha256:createHash('sha256').update(layer).digest('hex')}
-let downloads = 0, layers = 0
+let downloads = 0, layers = 0, desktop = 3
 const sdk = `
 export const opfs = path => path
 export function createMachine({uuid}) {
@@ -34,7 +34,7 @@ export function createMachine({uuid}) {
 const server = createServer(async (req,res) => {
   const file = req.url.split('?')[0].slice(1) || 'index.html'
   const send = (type,data) => res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(data)
-  if (file === 'disk.json') return send('application/json',JSON.stringify({...part,parts:[part],workspace,desktop:2,hostfs:1}))
+  if (file === 'disk.json') return send('application/json',JSON.stringify({...part,parts:[part],workspace,desktop,hostfs:1}))
   if (file === 'media/workspace-'+workspace.sha256+'.gz') {
     layers++
     return send('application/octet-stream',layer)
@@ -82,7 +82,7 @@ try {
   }
   const record = () => page.evaluate(()=>JSON.parse(localStorage.getItem('orbitos.pages.v1')))
   const first = await page.evaluate(()=>window.fixture.uuid)
-  assert.equal((await record()).desktop,2)
+  assert.equal((await record()).desktop,3)
   assert.equal((await record()).hostfs,true)
   const installed = () => page.evaluate(async () => {
     const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
@@ -173,6 +173,7 @@ try {
     const key = 'orbitos.pages.v1'
     const saved = JSON.parse(localStorage.getItem(key))
     delete saved.workspace // simulate an installation created before the ready marker
+    delete saved.desktop
     localStorage.setItem(key, JSON.stringify(saved))
   })
   await page.locator('#start').click()
@@ -187,6 +188,11 @@ try {
   await power()
   const help = menu.locator('#network-help')
   assert.equal(await menu.locator('#network').textContent(),'Internet off')
+  const chat = menu.getByRole('link',{name:'Open ChatGPT in this browser',exact:true})
+  assert.equal(await chat.isVisible(),true)
+  for (const [name,value] of Object.entries({id:'open-chatgpt',href:'https://chatgpt.com/',target:'_blank',
+      rel:'noopener noreferrer',referrerpolicy:'no-referrer'}))
+    assert.equal(await chat.getAttribute(name),value)
   await help.locator('summary').press('Enter')
   assert.match(await help.innerText(),/Run the command in Terminal on this computer\. Keep this tab open\./)
   assert.match(await help.innerText(),/Allow local network access/)
@@ -230,8 +236,6 @@ try {
   const old = await page.evaluate(async()=>{
     const key = 'orbitos.pages.v1'
     const saved = JSON.parse(localStorage.getItem(key))
-    delete saved.desktop
-    localStorage.setItem(key,JSON.stringify(saved))
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(saved.directory)
     const writer = await (await dir.getFileHandle('disk.qcow2')).createWritable()
     await writer.write('saved legacy work')
@@ -247,18 +251,20 @@ try {
   await shutdown()
   if (proof) await page.screenshot({path:join(proof,'switch-desktop.png')})
   page.on('dialog',dialog=>dialog.type()==='confirm' ? dialog.accept() : dialog.dismiss())
-  const switchDesktop = async()=>{
-    await change.click()
+  const switchDesktop = async(version)=>{
+    const button = version ? page.getByRole('button',{name:'Switch to desktop v'+version,exact:true}) : change
+    await button.click()
     await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
     const saved = await record()
     assert.equal(await page.evaluate(()=>window.fixture.uuid),saved.uuid)
+    assert.equal(await full.evaluate(node=>node.classList.contains('legacy')),(saved.desktop??1)<2)
     await page.locator('#reveal').click()
     await page.waitForSelector('body.running #machine:not([inert])')
     await shutdown()
     return saved
   }
   const {other,...updated} = await switchDesktop()
-  assert.equal(updated.desktop,2)
+  assert.equal(updated.desktop,3)
   assert.notEqual(updated.uuid,first)
   assert.notEqual(updated.directory,old.directory)
   assert.deepEqual(other,old)
@@ -267,18 +273,57 @@ try {
   assert.equal(await installed(),'saved legacy work')
   assert.deepEqual(await switchDesktop(),{...updated,other:old})
   assert.deepEqual([downloads,layers],[2,2])
-  await page.locator('#storage > summary').click()
-  await page.locator('#remove').click()
-  await page.waitForFunction(uuid=>JSON.parse(localStorage.getItem('orbitos.pages.v1'))?.uuid===uuid,first)
-  assert.deepEqual(await record(),old)
+
+  // Simulate returning with a v2 desktop and an earlier disk already saved.
+  // #settings allows an explicit new install without auto-booting either one.
+  const v2 = {...updated,desktop:2}
+  const pair = {...v2,other:old}
+  await page.evaluate(async saved=>{
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(saved.directory)
+    const writer = await (await dir.getFileHandle('disk.qcow2')).createWritable()
+    await writer.write('saved v2 work')
+    await writer.close()
+    localStorage.setItem('orbitos.pages.v1',JSON.stringify(saved))
+    location.hash = 'settings'
+  },pair)
+  await page.reload()
+  await change.waitFor()
+  assert.equal(await change.textContent(),'Try updated desktop')
+  assert.equal(await page.locator('#state').textContent(),'Powered off')
+  assert.deepEqual(await record(),pair)
+  if (proof) await page.screenshot({path:join(proof,'upgrade-existing-pair.png')})
+  desktop = 2 // A stale manifest cannot replace any saved disk.
+  await change.click()
+  await page.locator('#error').waitFor()
+  assert.deepEqual(await record(),pair)
+  assert.equal(await installed(),'saved v2 work')
+  desktop = 3
+  const {other:preserved,...v3} = await switchDesktop()
+  assert.equal(v3.desktop,3)
+  assert.deepEqual(preserved,pair)
+  assert.equal(new Set([v3.directory,v2.directory,old.directory]).size,3)
+  assert.equal(await installed(),'sample workspace')
+  assert.equal((await switchDesktop(1)).uuid,old.uuid)
   assert.equal(await installed(),'saved legacy work')
+  assert.equal((await switchDesktop(2)).uuid,v2.uuid)
+  assert.equal(await installed(),'saved v2 work')
+  assert.deepEqual(await switchDesktop(3),{...v3,other:pair})
+  assert.deepEqual([downloads,layers],[3,3])
+  if (proof) await page.screenshot({path:join(proof,'three-desktops.png')})
+  await page.locator('#storage[open] #remove').waitFor()
+  await page.locator('#remove').click()
+  await page.waitForFunction(uuid=>JSON.parse(localStorage.getItem('orbitos.pages.v1'))?.uuid===uuid,v2.uuid)
+  assert.deepEqual(await record(),pair)
+  assert.equal(await installed(),'saved v2 work')
   assert.equal(await page.evaluate(async directory=>{
     const root = await navigator.storage.getDirectory()
     try { await root.getDirectoryHandle(directory); return false }
     catch (error) { return error.name==='NotFoundError' }
-  },updated.directory),true)
+  },v3.directory),true)
+  assert.equal((await switchDesktop(1)).uuid,old.uuid)
+  assert.equal(await installed(),'saved legacy work')
   assert.deepEqual(errors,[])
-  console.log('PASS separate updated disk, switching both ways and retaining legacy work on deletion')
+  console.log('PASS opt-in v3 upgrade, switching among three disks and retaining both old desktops on deletion')
 } finally {
   await browser?.close()
   server.closeAllConnections()

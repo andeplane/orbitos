@@ -1,6 +1,7 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {Icon} from './Icon'
 import {Apps, type AppId} from './Apps'
+import {Tour, type TourStep} from './Tour'
 import type {Run} from './types'
 
 type Profile = {company:string, role:string, goal:string, providers:string}
@@ -51,14 +52,25 @@ function recommendations(goal:string, providers:string[]):AppId[] {
   return apps
 }
 
-export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
+type Props = {run:Run,onClose:()=>void,demo:boolean}
+
+export function Welcome({initial='sky',hasNotes,...props}:Props & {initial?:TourStep,hasNotes:boolean}) {
+  const [tour,setTour] = useState<TourStep>(initial)
+  const [setup,setSetup] = useState(false)
+  const [hour,setHour] = useState('23:00')
+  return setup
+    ? <Personalize {...props} onBack={()=>setSetup(false)}/>
+    : <Tour {...props} step={tour} go={setTour} hour={hour} choose={setHour}
+        hasNotes={hasNotes} personalize={()=>setSetup(true)}/>
+}
+
+function Personalize({run,onClose,demo,onBack}:Props & {onBack:()=>void}) {
   const [step, setStep] = useState(0)
   const [profile, setProfile] = useState<Profile>(empty)
   const [otherRole, setOtherRole] = useState(false)
   const [otherVendor, setOtherVendor] = useState(false)
   const [other, setOther] = useState('')
   const [none, setNone] = useState(false)
-  const [demo, setDemo] = useState<boolean>()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -75,7 +87,6 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
     async function load(){
       const platform = await run('desktop.platform')
       if (!active) return
-      setDemo(platform.demo===true)
       if (!touched.current && platform.profile) {
         const saved = {...empty}
         for (const key of fields) if (typeof platform.profile[key]==='string') saved[key]=platform.profile[key]
@@ -195,16 +206,15 @@ export function Welcome({run,onClose}:{run:Run,onClose:()=>void}) {
         {final && <>
           {summary && <p className="welcome-profile">{summary}</p>}
           {goal.trim() && <p className="welcome-goal"><Icon name="task" size={18}/>{goal.trim()}</p>}
-          {demo!==undefined ? <Apps run={run} demo={demo} recommended={recommendations(goal,selected)}/> :
-            <p>Checking application availability. You can finish without installing anything.</p>}
+          <Apps run={run} demo={demo} recommended={recommendations(goal,selected)}/>
           {selected.some(v=>v!=='OpenAI' && v!=='Anthropic') && <p className="welcome-hint">Only OpenAI and Anthropic have built-in CLI installers here.</p>}
         </>}
         {error && <p className="welcome-feedback bad" role="alert">{error}</p>}
       </div>
     </div>
     <footer>
-      {step>0 && <button type="button" disabled={!!pending} onClick={()=>go(step-1)}>
-        <Icon name="left" size={15}/>Back</button>}
+      <button type="button" disabled={!!pending} onClick={()=>step>0?go(step-1):onBack()}>
+        <Icon name="left" size={15}/>Back</button>
       <span className="welcome-progress" aria-label={'Step '+(step+1)+' of 5'}>{step+1} of 5</span>
       <button type="button" disabled={!!pending} className="welcome-skip" onClick={onClose}>Skip all</button>
       {!final && <button type="button" disabled={!!pending} onClick={skip}>Skip</button>}

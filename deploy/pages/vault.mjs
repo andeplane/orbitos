@@ -30,7 +30,7 @@ function metadata(record) {
     'Invalid machine name.')
   // Never import application preferences, credentials or an arbitrary URL.
   return { uuid, directory, name, version, arch, ...(record.hostfs===true ? {hostfs:true,workspace:true} : {}),
-    ...(record.desktop===2 ? {desktop:2} : {}) }
+    ...(record.desktop===2 || record.desktop===3 ? {desktop:record.desktop} : {}) }
 }
 
 function validSegment(name) {
@@ -160,7 +160,7 @@ export async function exportDisk(record, onProgress = () => {}) {
   onProgress(total, total)
 }
 
-async function freshDirectory(root) {
+export async function freshDirectory(root) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const name = prefix + crypto.randomUUID()
     try {

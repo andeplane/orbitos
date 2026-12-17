@@ -3,7 +3,7 @@
 :root{color:#262442;background:#171933;font:16px/1.48 system-ui,sans-serif;--ink:#262442;--accent:#513cbe;--paper:#fcfbff;--divider:#e2e0ef;--soft:#565372}
 body{margin:0;min-height:100dvh;background:linear-gradient(#11143544,#10153477),url(./fjord.svg) center/cover fixed}
 ::selection{background:#d6ceff;color:#221853}
-button,select{font:600 14px/1.2 system-ui,sans-serif;padding:11px 15px;border:1px solid #d5d1e8;border-radius:9px;color:inherit;background:white;cursor:pointer}
+button,select,#open-chatgpt{font:600 14px/1.2 system-ui,sans-serif;padding:11px 15px;border:1px solid #d5d1e8;border-radius:9px;color:inherit;background:white;cursor:pointer}
 button:disabled{cursor:default;opacity:.55}
 button:enabled:hover{filter:brightness(.95)}
 button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #8574fa;outline-offset:2px}
@@ -119,7 +119,9 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #power::backdrop{background:#13102e70}
 #power form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #power h2{font-size:20px;letter-spacing:-.02em;text-align:center;margin:0}
-#power button{min-height:44px}
+#power button,#open-chatgpt{min-height:44px}
+#open-chatgpt{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--accent);text-align:center;text-decoration:none}
+#open-chatgpt:hover{text-decoration:underline;background:#eeecf7}
 #network-help summary{text-align:center;line-height:1.5;padding:11px 0}
 #network{color:var(--ink)}
 @media(max-width:540px){

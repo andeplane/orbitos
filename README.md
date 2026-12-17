@@ -6,13 +6,25 @@ OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens setup on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. For web access, use the [local connector](#start-with-internet). Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens **Welcome** on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. Keep secrets out of the public demo.
 
 Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
 
 During startup, switch a chart to a table, change a note used in two documents or run a two-step task. These examples use temporary sample data. Click the full-screen icon on the boot screen or the right side of the desktop bar to hide the browser controls. After startup the desktop fills the tab. Press **Ctrl+Alt+M** (Control+Option+M on Mac) or tap with three fingers for power and display options.
 
+## Take the quick tour
+
+1. Choose an hour in the sample aurora readings.
+2. At **Connect OrbitOS**, [connect Linux to the web](#start-with-internet) or choose **Skip for now**.
+3. **Try ChatGPT** suggests a question for that hour. When Linux is online, **Open ChatGPT** opens a private Firefox window inside the guest. OrbitOS sends no question or workspace content. Choose **Open field notes** to see the sample even offline.
+
+For your own account, press **Ctrl+Alt+M → Open ChatGPT in this browser** on Pages. This uses your regular browser outside Linux, regardless of the guest’s connection or disk version. ChatGPT controls availability and sign-in.
+
+Use **Skip all** to go straight to the workspace. Choose **Welcome** to replay the tour or **Assist** on Pages to jump to the ChatGPT step. If the tour is missing, [try the updated desktop](https://andeplane.github.io/orbitos/docs/browser/#update) and keep your existing disk.
+
 ## Make it yours
+
+Choose **Personalize** on the first or last tour step.
 
 1. Enter a company, choose **Just me**, or skip the question.
 2. Pick a [suggested role](docs/images/roles.png) or type your own. Local rules recognize a few industry names. No company directory is queried.
@@ -20,7 +32,7 @@ During startup, switch a chart to a table, change a note used in two documents o
 4. Choose one or more AI providers, or none. The selection is a preference. Signing in is a separate action.
 5. Review [optional applications](docs/images/recommendations.png). Choosing **Finish** opens a document linked to your working notes and any first task. The first task is a record of your goal with no executable steps until you add them. **Skip all** leaves the sample workspace available.
 
-Open **Welcome** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. A single supported provider becomes the default for the desktop’s **Assist** button on the connected edition. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
+Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one. A single supported provider becomes the default for the desktop’s **Assist** button on the connected edition. Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
 
 ## Start with internet
 
@@ -32,7 +44,7 @@ npx orbitos-connect
 
 Allow local network access if Chrome asks. Use the same browser profile. If a desktop is already running, the new tab connects it and tells you when to switch back. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
 
-On the final Welcome step, **Network enabled** unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
+Wait for **Network enabled** in the tour. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline → How to fix** for help. In **Personalize**, the connection unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
 
 The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 

@@ -13,7 +13,7 @@ const proof = process.env.ORBIT_PROOF
 if (proof) await mkdir(proof,{recursive:true})
 const snapshot = createCore(seed).state
 const commands = ['system.describe','snapshot.export','system.status','desktop.platform','desktop.network','mounts.list','mounts.open',
-  'desktop.apps','desktop.installStatus','desktop.launch','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
+  'desktop.apps','desktop.installStatus','desktop.launch','desktop.chatgpt','desktop.install','desktop.installAll','desktop.personalize','desktop.welcome']
   .map(name=>({name,description:name,mutates:false,schema:{properties:{},required:[]}}))
 const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME||process.env.BROWSER_PATH})
 try {
@@ -28,6 +28,8 @@ try {
   const installs = [], launches = []
   let job = {running:false,items:[]}
   let saved
+  const chats=[]
+  let failChat=false
   function complete(failed) {
     job = {running:false,items:job.items.map(({app})=>{
       if(app===failed)return {app,status:'failed',error:'Package verification failed'}
@@ -58,6 +60,10 @@ try {
       })))
       if (name === 'desktop.installStatus') return send(job)
       if (name === 'desktop.launch') {launches.push(args.app);return send({started:args.app})}
+      if (name === 'desktop.chatgpt') {
+        chats.push(args)
+        return failChat?route.fulfill({status:503,json:{error:'Launch failed'}}):send({started:'firefox-esr'})
+      }
       if (name === 'desktop.install'||name === 'desktop.installAll') {
         installs.push({name,args})
         const apps = name==='desktop.install' ? [args.app] : args.apps.split(',')
@@ -154,8 +160,85 @@ try {
   const welcome = page.locator('form.welcome')
   const button = name=>welcome.getByRole('button',{name,exact:true})
   const app = id=>welcome.locator('[data-app="'+id+'"]')
+  async function inspectTour(label){
+    for(const [width,height] of sizes){
+      await page.setViewportSize({width,height})
+      const overflow=await welcome.evaluate(el=>[el,...el.querySelectorAll('.welcome-scroll, footer, .tour-readings button, .install-connect')]
+        .filter(n=>n.scrollWidth>n.clientWidth+1||n.getBoundingClientRect().right>innerWidth+1)
+        .map(n=>n.className||n.innerText))
+      assert.deepEqual(overflow,[],label+' overflow at '+width)
+      if(proof)await page.screenshot({path:join(proof,'tour-'+label+'-'+width+'.png'),animations:'disabled'})
+    }
+    await page.setViewportSize({width:1280,height:720})
+  }
+  await page.evaluate(()=>window.orbit.run('ui.welcome'))
+  await button('21:00, 42% cloud cover').click()
+  assert.match(await welcome.innerText(),/Kp\) is 4\.1/)
+  await inspectTour('sky')
+  await button('Next').click()
+  await welcome.getByText('Check unavailable',{exact:true}).waitFor()
+  assert.match(await welcome.innerText(),hint)
+  await button('Skip for now').click()
+  assert.match(await welcome.innerText(),/21:00.*42%.*Kp 4\.1/)
+  assert.match(await welcome.innerText(),/Open ChatGPT in this browser/)
+  assert.equal(await button('Open ChatGPT').count(),0)
+  await inspectTour('offline')
+  await button('Back').click()
+  await button('Back').click()
+  assert.equal(await button('21:00, 42% cloud cover').getAttribute('aria-pressed'),'true')
+  await button('Next').click()
+  await button('Skip for now').click()
+  await button('Open field notes').click()
+  await welcome.waitFor({state:'hidden'})
+  assert.equal(await page.evaluate(async()=>(await window.orbit.run('ui.state')).id),'survey')
+  mode='offline'
+  await page.getByRole('button',{name:'Assist',exact:true}).click()
+  await button('Connect to use Firefox in OrbitOS').click()
+  await button('Check again').click()
+  await welcome.getByText('Waiting for network',{exact:true}).waitFor()
+  await inspectTour('connect')
+  assert.deepEqual(chats,[])
+  mode='online'
+  await welcome.getByText('Network enabled',{exact:true}).waitFor({timeout:24500})
+  assert.doesNotMatch(await welcome.innerText(),hint)
+  await inspectTour('enabled')
+  await button('Continue').click()
+  await inspectTour('chatgpt')
+  assert.deepEqual(chats,[],'No website may open on its own')
+  await button('Copy for Firefox').click()
+  await welcome.getByRole('status').filter({hasText:/Ctrl\+[CV]/}).waitFor()
+  failChat=true
+  await button('Open ChatGPT').click()
+  await welcome.getByText(/Couldn’t start Firefox/).waitFor()
+  failChat=false
+  await button('Open ChatGPT').click()
+  await welcome.getByText(/Firefox is starting/).waitFor()
+  assert.deepEqual(chats,[{},{}],'Only send the fixed launcher command, never the question')
+  await button('Skip all').click()
+  await welcome.waitFor({state:'hidden'})
+  assert.equal(saved,undefined)
+  assert.deepEqual(installs,[])
+  demo=false
+  mode='offline'
+  await page.reload()
+  await toggle.filter({hasText:/offline/i}).waitFor()
+  await page.evaluate(()=>window.orbit.run('ui.tour',{step:'network'}))
+  assert.doesNotMatch(await welcome.innerText(),hint)
+  await button('Skip for now').click()
+  assert.doesNotMatch(await welcome.innerText(),/Ctrl\+Alt\+M/)
+  await button('Personalize').click()
+  await button('Back').click()
+  await button('Open field notes').waitFor()
+  await page.keyboard.press('Escape')
+  await welcome.waitFor({state:'hidden'})
+  demo=true
+  mode='error'
+  await page.reload()
+  await toggle.filter({hasText:/check unavailable/i}).waitFor()
+  console.log('PASS tour selection, offline exit, automatic connection, Firefox launch, retry, privacy and private VM')
   async function showRecommendations() {
     await page.evaluate(()=>window.orbit.run('ui.welcome'))
+    await button('Personalize').click()
     await button('Skip').click()
     await button('Software developer').click()
     await button('Continue').click()

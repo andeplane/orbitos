@@ -220,6 +220,10 @@ register('desktop.launch','Launch a native Linux application.',appSchema,['app']
   if(['codex','claude'].includes(app))return launch('xfce4-terminal',['--execute',exe])
   return launch(exe,['files','vscode','cursor'].includes(app)?[project]:[])
 })
+// The Pages kiosk has its own --no-remote profile. Let Firefox open a private
+// window outside it without forwarding any workspace data or browser grants.
+register('desktop.chatgpt','Open ChatGPT in a new private Firefox window.',{},[],()=>
+  launch('firefox-esr',['--private-window','https://chatgpt.com/']))
 register('desktop.install','Install a verified app for this Linux account. Follow desktop.installStatus.',
   {app:{type:'string',enum:installers}},['app'],({app})=>startInstall([app]))
 register('desktop.installAll','Install all missing apps, or a comma-separated selection, one at a time.',

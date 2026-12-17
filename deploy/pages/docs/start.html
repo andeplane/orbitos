@@ -6,21 +6,21 @@
 <p>If the boot screen is already open, leave it running. The first visit downloads about 680 MiB, checks the image and boots 64-bit Debian in your tab. Allow 6 GiB of free site storage in a regular desktop Chrome profile. Startup can take several minutes. Try the chart, shared note and task on the boot screen while you wait. Those examples use temporary data.</p>
 <p>Use the full screen icon in the upper right during startup or in the desktop bar. Click again to return to your browser. Select the desktop to send it keyboard input.</p>
 
-<h2 id="welcome">Choose a starting point</h2>
+<h2 id="welcome">Take the three-step tour</h2>
 <ol>
-<li>Enter a company or choose <strong>Just me</strong>. A few local rules suggest roles. You can also type your own.</li>
-<li>Describe something you want to work on. The desktop makes a task for that goal. You decide which steps to add.</li>
-<li>Choose the AI providers you use. These preferences help pick tools. You can leave this blank.</li>
-<li>Review your suggestions. Choose <strong>Finish</strong> to save your workspace. The apps are optional.</li>
-</ol>
-<p><strong>Skip all</strong> opens the sample workspace. You can reopen <strong>Welcome</strong> in the desktop bar later. Your choices live inside this Linux installation.</p>
-
-<h2 id="connect">Install your tools</h2>
-<p>On the last setup step, run this command in Terminal on the computer hosting Chrome. You need Node.js 22 or newer on that computer.</p>
+<li>Choose an hour in the sample aurora observations. For example, 23:00 shows 18% cloud cover and a Kp index of 5.1. Choose <strong>Next</strong>.</li>
+<li>At <strong>Connect OrbitOS</strong>, choose <strong>Skip for now</strong> to stay offline. For web access inside Linux, run this command in Terminal on the computer hosting Chrome with Node.js 22 or newer.
 <pre><code>npx orbitos-connect</code></pre>
-<img src="../recommendations.png" loading="lazy" width="1280" height="720" alt="The last Welcome step shows the command, a network check and suggested tools for a developer who uses OpenAI and Anthropic.">
-<p>Allow local network access in Chrome and return to the original desktop. Keep Terminal running. A green <strong>Network enabled</strong> appears once Linux can reach Debian. Choose <strong>Install</strong> beside a suggestion or <strong>Install all</strong> for all the missing suggestions. You can keep working and check progress in <strong>System → Linux applications</strong>.</p>
-<p class="callout">If you see the older list with only “Offline” labels, <a href="../browser/#update">try the updated desktop</a>. For personal accounts use a <a href="../run/#local">private local installation</a>. Keep passwords and API keys out of the shared Pages site.</p>
+<p>Follow the link in the same Chrome profile, allow local network access if asked and return to the tour. Leave Terminal running. When you see <strong>Network enabled</strong>, choose <strong>Continue</strong>.</p></li>
+<li><strong>Try ChatGPT</strong> suggests what to ask about camera settings for your chosen hour. With Linux online, choose <strong>Copy for Firefox</strong>, then <strong>Open ChatGPT</strong>. In the private Firefox window inside Linux, stay signed out and paste with <kbd>Ctrl</kbd> + <kbd>V</kbd>. You decide whether to send the question. Close that window to return to the tour. Choose <strong>Open field notes</strong> to explore the sample, even offline.</li>
+</ol>
+<p class="callout">For a personal account, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> and choose <strong>Open ChatGPT in this browser</strong>. This opens your regular browser outside Linux, even with an older disk or an offline guest. Keep credentials out of the public VM. ChatGPT availability and sign-in depend on the provider.</p>
+<p><strong>Skip all</strong> takes you to the workspace. Choose <strong>Welcome</strong> to replay the tour or <strong>Assist</strong> on the public demo to jump to the ChatGPT step. If your desktop still opens with a company question, <a href="../browser/#update">try the updated desktop</a> while keeping your original disk.</p>
+
+<h2 id="connect">Personalize your workspace</h2>
+<p>Choose <strong>Personalize</strong> on the first or last tour step. Enter a company or choose <strong>Just me</strong>, pick a role, describe a goal and select any AI providers you use. Choose <strong>Finish</strong> to save your workspace. You can add steps to the new task later.</p>
+<img src="../recommendations.png" loading="lazy" width="1280" height="720" alt="The final personalization step shows the connection command, a network check and suggested tools for a developer who uses OpenAI and Anthropic.">
+<p>App installation is optional. Once <a href="../browser/#network">Linux is online</a>, choose <strong>Install</strong> beside a suggestion or <strong>Install all</strong> for the missing suggestions. Check progress in <strong>System → Linux applications</strong>. For personal development tools, use a <a href="../run/#local">private local installation</a>.</p>
 
 <h2 id="first-command">Change a view from Linux</h2>
 <p>Open <strong>Aurora field notes</strong> in the sidebar. Note the graph of the sky readings. Select <strong>Terminal</strong>, choose <strong>Open system terminal</strong> and move the terminal to one side. Go back to the document and run this in the system terminal.</p>

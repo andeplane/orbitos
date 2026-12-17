@@ -18,7 +18,7 @@ To connect a running Pages desktop, leave the tab open. Run `npx orbitos-connect
 
 The [connector](deploy/connect/README.md) forwards public IPv4 traffic on TCP ports 80 and 443 and sends DNS questions to 1.1.1.1. It uses a one-time pairing code and an authenticated WebSocket on loopback. The desktop runs on the original Pages origin and uses its existing disk. Reconnecting does not overwrite your files or grant admin rights. On new disks the desktop checks Debian over HTTPS on startup and every 45 seconds while visible. Select the network status to see the last check, retry, or get setup instructions. The same check is available to agents via `orbit desktop.network`. A failed check can mean Debian is unreachable even when other sites work. Older disks retain their original desktop. **Ctrl+Alt+M** shows the browser’s connection to your helper on all disks. This alone does not verify a request inside Linux.
 
-The public account remains unprivileged. The updated desktop offers verified user-space installs in Welcome and System. The green **Network enabled** indicator follows an HTTPS check from Linux. Codex and Claude account launch controls stay disabled. Other projects on the same Pages origin share site storage. **Keep real accounts and confidential work out of the public demo.** For provider accounts, use the separate [local launcher](README.md#install-apps-and-use-personal-accounts) in a dedicated browser profile or the [persistent VM](FULL-OS.md).
+The public account remains unprivileged. The updated desktop offers verified user-space installs in **Welcome → Personalize** and **System**. The green **Network enabled** indicator follows an HTTPS check from Linux. Codex and Claude account launch controls stay disabled. Other projects on the same Pages origin share site storage. **Keep real accounts and confidential work out of the public demo.** To sign in inside Linux, use the separate [local launcher](README.md#install-apps-and-use-personal-accounts) in a dedicated browser profile or the [persistent VM](FULL-OS.md).
 
 The connected browser edition starts a local Tidemark relay and supports package downloads. Installing Docker inside Debian is separate from running the OrbitOS desktop in a Docker container. To try the former in a connected test guest, use Xfce Terminal.
 
@@ -36,6 +36,15 @@ Use [Docker's Debian guide](https://docs.docker.com/engine/install/debian/) if y
 While Linux boots, the preview runs the workspace command engine on a temporary copy of the sample data. Switch the view, change a shared note or run the sample task. No AI account is needed. The preview is discarded when the desktop opens. Select the full-screen icon during startup to hide the outer browser. **Show Linux now** reveals the boot screen if you need to intervene.
 
 On first install, Pages verifies a small [starter disk](deploy/pages-image/README.md#browser-workspace) in addition to the base. It opens OrbitOS in a dedicated full-screen Firefox window. Ordinary Firefox windows keep their usual controls. Saved machines and backups keep their original setup. To try the new desktop, [shut down and switch disks](https://andeplane.github.io/orbitos/docs/browser/#update). The original installation stays available. Files and settings are separate.
+
+## Welcome and ChatGPT
+
+The first-run tour asks you to choose an hour in the aurora readings. At **Connect OrbitOS**, run `npx orbitos-connect` on the host, follow its link and wait for **Network enabled**, or choose **Skip for now**. **Try ChatGPT** suggests a question for that hour. **Open field notes** works offline.
+
+- **Open ChatGPT** opens only `https://chatgpt.com/` in a private Firefox window inside the connected Linux guest. OrbitOS sends no prompt or workspace data. The equivalent command in Xfce Terminal is `orbit desktop.chatgpt`.
+- **Ctrl+Alt+M → Open ChatGPT in this browser** opens ChatGPT outside the VM in your regular browser. Use this option for a personal account. It works even when Linux is offline or your saved disk predates the tour. The provider controls access and sign-in.
+
+Use **Welcome** or `orbit ui.tour` to replay the tour. On Pages, **Assist** jumps to the ChatGPT step. **Personalize** on the first and last steps opens company, role, goal, provider and app choices. **Skip all** opens the workspace directly.
 
 ## Browser controls
 

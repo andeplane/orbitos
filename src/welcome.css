@@ -132,6 +132,53 @@
 .welcome-app button:not(:disabled):hover { background: #e1ddfc; }
 .welcome-app button:disabled { opacity: 1; color: #65677c; background: #f5f5f8; }
 .welcome .welcome-feedback { margin-top: 10px; font-size: 13px; }
+.tour-legend, .tour-reading, .tour-readings { font-variant-numeric: tabular-nums; }
+.tour-legend {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tour-legend strong { color: var(--ink); }
+.tour-readings {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.tour-readings button {
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 7px 0;
+  color: #4c4f6b;
+  font-size: 13px;
+}
+.tour-readings i {
+  width: min(65%, 38px);
+  background: #bbb6ee;
+  border-radius: 4px 4px 1px 1px;
+}
+.tour-readings button[aria-pressed=true] i { background: var(--accent); }
+.tour-readings button:hover i { background: #796bd9; }
+.tour .tour-reading { margin-top: 15px; }
+.tour-question {
+  padding: 13px 16px;
+  border-radius: 9px;
+  background: var(--faint);
+  user-select: all;
+}
+.tour .tour-question { color: var(--ink); margin-top: 16px; }
+.tour .tour-host {
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  margin-top: 17px;
+  padding-top: 13px;
+}
+.tour-host strong:first-child { display: block; color: var(--ink); margin-bottom: 3px; }
+.tour-host kbd { font: 600 12px var(--mono); }
+.tour .tour-secondary { color: #4232ac; background: #ece9ff; font-weight: 570; }
+.tour .tour-secondary:hover { background: #e0dbff; }
 @media (min-width: 640px) and (max-height: 785px) {
   #panel:has(.welcome .app-list) { max-height: 96dvh; }
   .welcome:has(.app-list) { max-height: calc(96dvh - 4px); }
@@ -151,6 +198,10 @@
 .welcome-progress { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .welcome .welcome-skip { margin-left: auto; color: #494b5f; }
 @media (max-width: 490px) {
+  .tour-readings { gap: 1px; }
+  .tour-readings button { font-size: clamp(10px, 2.9vw, 13px); }
+  .tour footer button { padding-inline: 5px; font-size: 12px; }
+  .tour .welcome-progress { display: none; }
   .welcome-grid { grid-template-columns: 1fr; gap: 5px; }
   .welcome-grid button { min-height: 37px; padding: 7px 9px; }
   .welcome-app { gap: 10px; }

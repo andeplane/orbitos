@@ -72,11 +72,16 @@ try {
     let light=0
     for(let i=0;i<data.length;i+=4)if(data[i]>215)light++
     if(light<90)return false
-    const top=ctx.getImageData(c.width*.5,0,1,c.height*.4).data
-    let dark=0
-    for(let i=0;i<top.length;i+=4)
-      if(Math.abs(top[i]-31)<5&&Math.abs(top[i+1]-30)<5&&Math.abs(top[i+2]-64)<5)dark++
-    return dark>=12
+    // Network controls make the toolbar translucent over the wallpaper.
+    // Sample the left inset, clear of labels, on either toolbar background.
+    const top=ctx.getImageData(5,0,1,c.height*.4).data
+    let run=0
+    for(let i=0;i<top.length;i+=4) {
+      const r=top[i],g=top[i+1],b=top[i+2]
+      run=r<60&&g<60&&b>50&&b<100&&b>r+18 ? run+1 : 0
+      if(run>=12)return true
+    }
+    return false
   },null,{timeout:60000})
   // Sample a narrow strip in the gap between the title and detail of the
   // selected row. The palette leaves the surrounding desktop unchanged.

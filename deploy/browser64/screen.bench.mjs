@@ -19,7 +19,8 @@ try {
   await page.goto('http://127.0.0.1/')
   const bench = (width,height) => page.evaluate(async ({files,width,height}) => {
     const memory = new WebAssembly.Memory({initial:1,maximum:65536,shared:true})
-    const guest = new WebAssembly.Memory({initial:80,maximum:65536,shared:true})
+    const pages = Math.ceil(width * height * Uint32Array.BYTES_PER_ELEMENT / 65536)
+    const guest = new WebAssembly.Memory({initial:pages,maximum:65536,shared:true})
     const pixels = new Uint32Array(guest.buffer, 0, width * height)
     new Uint32Array(memory.buffer).set([0,1,width,height,width*4,0,32,1,0,0,0,0,0,0,0,0,1])
     const source = {memory,guest,at:0}
@@ -63,7 +64,7 @@ try {
     }
     return results
   },{files:Object.keys(scripts),width,height})
-  for (const [width,height] of [[1440,900],[1200,750]]) {
+  for (const [width,height] of [[1200,750],[1440,900],[1920,1200],[2560,1600]]) {
     const results = await bench(width,height)
     console.log(`Chrome ${browser.version()} • ${width} × ${height} • host milliseconds per frame`)
     console.table(results.map(row => ({...row,medianMs:row.medianMs.toFixed(3),p95Ms:row.p95Ms.toFixed(3)})))

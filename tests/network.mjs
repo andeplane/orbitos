@@ -229,6 +229,7 @@ try {
     await page.setViewportSize({width:1280,height:720})
   }
   await page.evaluate(()=>window.orbit.run('ui.welcome'))
+  assert.match(await welcome.innerText(),/agentic operating system/i)
   await button('Connect an agent').click()
   await welcome.getByText('Choose an agent',{exact:true}).waitFor()
   assert.match(await welcome.innerText(),hint)
@@ -331,6 +332,7 @@ try {
   await button('Check sign-in').click()
   await welcome.getByText('Signed in',{exact:true}).waitFor()
   assert.equal(await button('Claude Code').getAttribute('aria-pressed'),'true')
+  assert.match(await welcome.innerText(),/Use the orbit CLI to open Aurora field notes/)
   await inspectTour('agent-signed-in')
   await button('Continue').click()
   await inspectTour('chatgpt')

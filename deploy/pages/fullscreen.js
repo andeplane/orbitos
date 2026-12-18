@@ -47,13 +47,20 @@ export function fitGuestDisplay(canvas, guest, quality) {
   const viewport = canvas.parentElement
   let timer, lastWidth, lastHeight
   const preference = 'orbitos.display'
-  if (quality) quality.value = localStorage.getItem(preference)==='sharp' ? 'sharp' : 'fast'
+  if (quality) {
+    const saved = localStorage.getItem(preference)
+    quality.value = saved==='fast' || saved==='sharp' ? saved : 'auto'
+  }
   function resize() {
     const {clientWidth:w, clientHeight:h} = viewport
     if (!w || !h) return
-    // Limit the actual framebuffer, preserving aspect ratio and CSS input mapping.
-    const fast = quality?.value==='fast'
-    const scale = Math.min((fast?1200:1440)/w, (fast?750:900)/h, Math.max(1, 960/w, 640/h))
+    // Linux draws its controls in guest pixels. Cap HiDPI scaling to keep
+    // them legible and avoid emulating the entire physical Retina display.
+    const mode = quality?.value ?? 'auto'
+    const [maxW,maxH,maxScale] = mode==='fast' ? [1200,750,1]
+      : mode==='sharp' ? [2560,1600,1.5] : [1920,1200,1.25]
+    const density = Math.min(maxScale, globalThis.devicePixelRatio || 1)
+    const scale = Math.min(maxW/w, maxH/h, Math.max(1, density, 960/w, 640/h))
     const width = Math.max(8, Math.round(w*scale/8)*8)
     const height = Math.max(1, Math.round(h*scale))
     if (width === lastWidth && height === lastHeight) return

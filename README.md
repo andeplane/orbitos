@@ -1,8 +1,14 @@
 # OrbitOS
 
+**OrbitOS is an agentic operating system built on Debian Linux.** It boots a full Debian 13 desktop with Xfce. Connect Codex or Claude Code and ask it to read documents, run saved tasks or change the view in your workspace.
+
 [**Start the 64-bit browser demo**](https://andeplane.github.io/orbitos/) · [Read the manual](https://andeplane.github.io/orbitos/docs/) · [Run it yourself](https://andeplane.github.io/orbitos/docs/run/) · [Releases and source archives](https://github.com/andeplane/orbitos/releases) · [How the disk works](BROWSER.md)
 
-OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on the same objects. A Linux command can switch the visible chart to a table, edit a shared note or run a task and inspect its results.
+Try asking your [connected agent](https://andeplane.github.io/orbitos/docs/agents/#signin) about the sample forecast.
+
+> Use the orbit CLI to open Aurora field notes. Show Sky readings as a table and tell me which hour has the least cloud cover. Leave the data unchanged.
+
+The agent can read the data with `orbit object.get` and turn the chart into a table on your screen with `orbit ui.table`. In the sample data, look for **12% cloud cover at 01:00**. You can also [try this yourself](https://andeplane.github.io/orbitos/docs/start/#first-command) offline without an AI account.
 
 ## Try the browser demo
 

@@ -25,7 +25,7 @@ function release(text) {
   return {data,update:{bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')}}
 }
 let published = release('OrbitOS update'), corrupt = false
-let downloads = 0, layers = 0, manifests = 0, updates = 0, desktop = 6
+let downloads = 0, layers = 0, manifests = 0, updates = 0, desktop = 7
 const transfer=Promise.withResolvers()
 const sdk = `
 export const opfs = path => path
@@ -152,6 +152,14 @@ try {
     await page.evaluate(async()=>{await document.fonts.ready; window.scrollTo(0,0)})
     if (proof) await page.screenshot({path:join(proof,'preview-'+name+'.png'),animations:'disabled'})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' horizontal overflow')
+    if (name==='mobile') {
+      await preview.getByRole('button',{name:'Run example'}).click()
+      await preview.getByRole('button',{name:'Reset'}).waitFor()
+      assert.ok(await preview.locator('td.best').first().evaluate(cell =>
+        cell.getBoundingClientRect().right <= cell.closest('.readings').getBoundingClientRect().right + 1))
+      await preview.getByRole('button',{name:'Reset'}).click()
+      await graph.last().waitFor()
+    }
   }
   await page.setViewportSize({width:1360,height:900})
   if (await page.locator('#immersive').isVisible()) {
@@ -160,6 +168,14 @@ try {
     assert.equal(await preview.isVisible(),true)
     await page.evaluate(()=>document.exitFullscreen())
   }
+  assert.match(await page.locator('h1').textContent(),/agentic OS/)
+  await preview.getByRole('button',{name:'Run example'}).click()
+  await preview.getByRole('status').filter({hasText:/01:00.*12%/}).waitFor()
+  assert.deepEqual(await preview.locator('td.best').allTextContents(),['01:00','12%','5.4'])
+  assert.match(await preview.locator('.command code').innerText(),/object\.get.*"sky".*\norbit ui\.table.*"mode":"table"/)
+  if (proof) await page.screenshot({path:join(proof,'agent-example.png')})
+  await preview.getByRole('button',{name:'Reset'}).click()
+  await graph.last().waitFor()
   await preview.locator('[data-mode=table]').click()
   const cloud = preview.locator('tr').filter({hasText:'Cloud cover'})
   await cloud.waitFor()
@@ -288,11 +304,11 @@ try {
     assert.equal(await installed(),'saved legacy work')
     assert.deepEqual([downloads,layers],[1,1])
   }
-  desktop = 5
+  desktop = 6
   await start.click()
   await failedUpdate()
   assert.equal(updates,0)
-  desktop = 6
+  desktop = 7
   corrupt = true
   await start.click()
   await failedUpdate()

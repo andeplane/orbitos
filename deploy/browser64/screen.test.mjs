@@ -193,13 +193,13 @@ test('display requests cap actual guest size, debounce and skip duplicate modes'
   const detach = fitGuestDisplay({parentElement:viewport}, {requestScreenSize:(...size)=>sizes.push(size)})
   notify()
   t.mock.timers.tick(200)
-  assert.deepEqual(sizes, [[1440, 900]])
+  assert.deepEqual(sizes, [[1920, 1200]])
   viewport.clientWidth = 1280
   notify()
   viewport.clientHeight = 720
   notify()
   t.mock.timers.tick(200)
-  assert.deepEqual(sizes, [[1440, 900], [1280, 720]])
+  assert.deepEqual(sizes, [[1920, 1200], [1280, 720]])
   viewport.clientWidth = 1024
   notify()
   detach()
@@ -221,11 +221,17 @@ test('Pages display preference caps guest pixels, allows sharper display and sur
     else delete globalThis.localStorage
   })
   const sizes=[]
+  const density=Object.getOwnPropertyDescriptor(globalThis,'devicePixelRatio')
+  Object.defineProperty(globalThis,'devicePixelRatio',{configurable:true,value:2})
+  t.after(()=>{
+    if(density)Object.defineProperty(globalThis,'devicePixelRatio',density)
+    else delete globalThis.devicePixelRatio
+  })
   const quality=new EventTarget()
   const viewport={clientWidth:1920,clientHeight:1080}
   const attach=()=>fitGuestDisplay({parentElement:viewport},{requestScreenSize:(...size)=>sizes.push(size)},quality)
   const detach=attach()
-  assert.equal(quality.value,'fast')
+  assert.equal(quality.value,'auto')
   quality.value='sharp'
   quality.dispatchEvent(new Event('change'))
   detach()
@@ -235,5 +241,12 @@ test('Pages display preference caps guest pixels, allows sharper display and sur
   quality.value='fast'
   quality.dispatchEvent(new Event('change'))
   stop()
-  assert.deepEqual(sizes,[[1200,675],[1440,810],[1200,900],[1000,750]])
+  viewport.clientWidth=1728
+  viewport.clientHeight=1092
+  const end=attach()
+  assert.equal(quality.value,'fast')
+  quality.value='auto'
+  quality.dispatchEvent(new Event('change'))
+  end()
+  assert.deepEqual(sizes,[[1920,1080],[2560,1440],[2136,1600],[1000,750],[1184,750],[1896,1200]])
 })

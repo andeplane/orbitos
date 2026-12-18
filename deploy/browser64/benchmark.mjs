@@ -6,10 +6,12 @@ import {join} from 'node:path'
 import {performance} from 'node:perf_hooks'
 
 const out = process.env.ORBIT_PROOF
+const compare = process.env.ORBIT_COMPARE_DISPLAYS==='1'
 if (out) await mkdir(out,{recursive:true})
 // An empty path asks Playwright for its own temporary on-disk profile.
 const browser = await chromium.launchPersistentContext('',{
   ...(process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'}),
+  deviceScaleFactor:compare ? 2 : 1,
   viewport:{width:1920,height:1080},headless:true
 })
 const page = browser.pages()[0] || await browser.newPage()
@@ -18,6 +20,11 @@ const start = performance.now()
 const ms = () => Math.round(performance.now()-start)
 const log = data => console.log(JSON.stringify({ms:ms(),...data}))
 try {
+  // Leave automatic sizing alone in a normal run. For comparisons, start
+  // fast and preserve the sharp preference through the second boot.
+  if(compare)await page.addInitScript(()=>{
+    if(!localStorage.getItem('orbitos.display'))localStorage.setItem('orbitos.display','fast')
+  })
   await page.goto('https://andeplane.github.io/orbitos/',{waitUntil:'domcontentloaded',timeout:80000})
   await page.waitForFunction(()=>crossOriginIsolated)
   let state, label, downloaded=false, milestone=0
@@ -53,7 +60,7 @@ try {
   // the accent-colored Next button in the bottom right of the first-run tour.
   await page.waitForFunction(()=>{
     const c=document.querySelector('#screen')
-    const px=c.getContext('2d').getImageData(c.width*.52,c.height*.65,c.width*.24,c.height*.31).data
+    const px=c.getContext('2d').getImageData(c.width*.52,c.height*.51,c.width*.24,c.height*.45).data
     let count=0
     for(let i=0;i<px.length;i+=4)
       if(Math.abs(px[i]-88)<5&&Math.abs(px[i+1]-73)<5&&Math.abs(px[i+2]-200)<5)count++
@@ -68,10 +75,12 @@ try {
   const waitForDesktop = () => page.waitForFunction(()=>{
     const c=document.querySelector('#screen')
     const ctx=c.getContext('2d')
-    const data=ctx.getImageData(c.width*.755,c.height*.43,10,10).data
+    // Both windows have a maximum width. Stay outside the centered 580px
+    // tour but inside the document, allowing for a few lines of text.
+    const data=ctx.getImageData(c.width/2+316,c.height*.4,6,96).data
     let light=0
     for(let i=0;i<data.length;i+=4)if(data[i]>215)light++
-    if(light<90)return false
+    if(light<data.length/4*.7)return false
     // Network controls make the toolbar translucent over the wallpaper.
     // Sample the left inset, clear of labels, on either toolbar background.
     const top=ctx.getImageData(5,0,1,c.height*.4).data
@@ -121,7 +130,7 @@ try {
   async function measure() {
     await screen.focus()
     await waitForPalette(false)
-    const width=await screen.evaluate(c=>c.width)
+    const {width,height}=await screen.evaluate(c=>({width:c.width,height:c.height}))
     const samples = {F3:[],Escape:[]}
     for (let i=0;i<7;i++) {
       for (const key of ['F3','Escape']) {
@@ -137,7 +146,7 @@ try {
     }
     for(const [key,times] of Object.entries(samples)) {
       times.sort((a,b)=>a-b)
-      log({key,width,samples:times.length,medianMs:(times[2]+times[3])/2})
+      log({key,width,height,samples:times.length,medianMs:(times[2]+times[3])/2})
     }
   }
 } catch(error) {

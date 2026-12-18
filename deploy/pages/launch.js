@@ -5,7 +5,7 @@ import {typeLine} from './keyboard.js'
 import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
-const latest = 6
+const latest = 7
 const version = disk => disk.desktop ?? 1
 const uid = () => crypto.randomUUID()
 const local = () => JSON.parse(localStorage.getItem(key) || 'null')

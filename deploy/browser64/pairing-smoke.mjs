@@ -36,7 +36,7 @@ const server = createServer(async (req, res) => {
   if (file === 'disk.json') {
     const artifact = {sha256:'a'.repeat(64),bytes:1}
     return res.writeHead(200,headers).end(JSON.stringify({
-      parts:[artifact],desktop:6,hostfs:1,workspace:artifact,update:artifact
+      parts:[artifact],desktop:7,hostfs:1,workspace:artifact,update:artifact
     }))
   }
   if (file === sdk) {
@@ -79,7 +79,7 @@ try {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(directory,{create:true})
     await dir.getFileHandle('base.qcow2',{create:true})
     await dir.getFileHandle('disk.qcow2',{create:true})
-    localStorage.setItem('orbitos.pages.v1',JSON.stringify({version:1,arch:'amd64',directory,uuid:crypto.randomUUID(),desktop:6,release:'a'.repeat(64)}))
+    localStorage.setItem('orbitos.pages.v1',JSON.stringify({version:1,arch:'amd64',directory,uuid:crypto.randomUUID(),desktop:7,release:'a'.repeat(64)}))
   })
   await desktop.goto(base + '?test')
   await desktop.waitForFunction(() => window.guest?.state === 'running' && window.guest?.relay?.state === 'connecting')

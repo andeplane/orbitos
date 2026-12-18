@@ -106,7 +106,7 @@ def split_disk(archive, site, expected):
 
     manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
                 "parts": parts, "workspace": publish(starter, "workspace"),
-                "update": publish(site.parent / "update.tar.gz", "update"), "hostfs": 1, "desktop": 6}
+                "update": publish(site.parent / "update.tar.gz", "update"), "hostfs": 1, "desktop": 7}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 

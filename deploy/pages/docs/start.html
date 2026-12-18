@@ -1,5 +1,5 @@
 <h1>Your first OrbitOS session</h1>
-<p>Try changing a chart from the terminal while you watch the document. That small experiment shows how a person and an agent can work on the same desktop.</p>
+<p>OrbitOS is an agentic operating system built on Debian Linux. In this guide, you’ll boot the full desktop and <a href="#first-command">turn a chart into a table</a> using a connected agent or a single terminal command.</p>
 <p class="actions"><a class="button" href="../../" target="_blank" rel="noopener">Open OrbitOS ↗</a> <a href="../run/">Compare ways to run it</a></p>
 
 <h2 id="boot">Start in Chrome</h2>
@@ -24,9 +24,11 @@
 <p>App installation is optional. Once <a href="../browser/#network">Linux is online</a>, choose <strong>Install</strong> beside a suggestion or <strong>Install all</strong> for the missing suggestions. Check progress in <strong>System → Linux applications</strong>. For personal development tools, use a <a href="../run/#local">private local installation</a>.</p>
 
 <h2 id="first-command">Change a view from Linux</h2>
-<p>Open <strong>Aurora field notes</strong> in the sidebar. Note the graph of the sky readings. Select <strong>Terminal</strong>, choose <strong>Open system terminal</strong> and move the terminal to one side. Go back to the document and run this in the system terminal.</p>
+<p>Open <strong>Aurora field notes</strong> in the sidebar. Look for the <strong>Sky readings</strong> chart. If you signed in to Codex or Claude Code, try this request in the agent’s terminal.</p>
+<blockquote>Use the orbit CLI to show Sky readings as a table in Aurora field notes. Which hour has the least cloud cover? Leave the data unchanged.</blockquote>
+<p>You can also switch the view yourself, even offline. Choose <strong>Terminal → Open system terminal</strong>, move the terminal to one side so the chart stays visible and run this command.</p>
 <pre><code>orbit ui.table '{"id":"sky","mode":"table"}'</code></pre>
-<p>The numbers are the same. The view changed. Restore the chart with the command below.</p>
+<p>The chart becomes a table in the open document. In the original sample, the lowest cloud cover is <strong>12% at 01:00</strong>. To bring back the chart, run the following command.</p>
 <pre><code>orbit ui.table '{"id":"sky","mode":"chart"}'</code></pre>
 <p>Try the same operation without the terminal. Press <kbd>F3</kbd> in the workspace, choose <code>ui.table</code> and enter the JSON argument. An agent can discover both choices with <code>orbit system.describe '{"name":"ui.table"}'</code>. This command interface belongs to the OrbitOS workspace. Other Linux apps have their own interfaces.</p>
 

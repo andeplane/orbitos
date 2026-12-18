@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>OrbitOS · A Linux desktop in your browser</title>
-  <meta name="description" content="Boot a real Debian computer in this tab. Use Linux apps and work with AI agents through the same commands.">
+  <title>OrbitOS · An agentic OS in your browser</title>
+  <meta name="description" content="OrbitOS is an agentic operating system built on Debian Linux. Connect Codex or Claude Code to run tasks, edit files and control your workspace.">
   <link rel="icon" href="./mark.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./assist.css">
@@ -28,8 +28,8 @@
       </nav>
       <div class="splash">
         <div class="opening">
-          <h1>A Linux computer<br>in your browser.</h1>
-          <p id="intro">Welcome to OrbitOS. Open Linux apps, write code and run tasks in this tab. Try the examples to see how an AI agent can work on the same desktop.</p>
+          <h1>An agentic OS <br>in your browser.</h1>
+          <p id="intro">Welcome to OrbitOS. This tab boots a full Debian Linux desktop. Connect Codex or Claude Code to open documents, run commands and show results on your screen.</p>
           <div id="activity">
             <div class="progress-heading"><strong id="status" role="status">Starting OrbitOS…</strong><span id="amount"></span></div>
             <progress id="progress" aria-labelledby="status" max="1"></progress>
@@ -102,6 +102,7 @@
           <button id="full" type="button">Full screen</button>
           <label class="quality">Display on next boot
             <select id="quality">
+              <option value="auto">Automatic</option>
               <option value="fast">Faster</option>
               <option value="sharp">Sharper</option>
             </select>

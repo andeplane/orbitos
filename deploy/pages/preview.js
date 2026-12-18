@@ -14,7 +14,7 @@ export function showPreview(root) {
   },['id','mode'],args=>{ mode = args.mode },false)
 
   const features = [
-    ['views','chart','Data views'],
+    ['views','chart','Agent demo'],
     ['notes','link','Shared notes'],
     ['tasks','tasks','Tasks']
   ]
@@ -43,9 +43,9 @@ export function showPreview(root) {
       ${points.map(([x,y],i)=>`<span style="left:${x/4.5}%;--y:${y}%"><b>${rows[i]['Cloud cover']}%</b><small>${rows[i].Time}</small></span>`).join('')}
     </div>`
   }
-  function table() {
+  function table(best) {
     return `<table aria-label="Sky readings"><tbody>
-      ${Object.keys(rows[0]).map(key=>`<tr><th scope="row">${key}</th>${rows.map(row=>`<td>${row[key]}${key==='Cloud cover'?'%':''}</td>`).join('')}</tr>`).join('')}
+      ${Object.keys(rows[0]).map(key=>`<tr><th scope="row">${key}</th>${rows.map(row=>`<td${row.Time===best?.Time?' class="best"':''}>${row[key]}${key==='Cloud cover'?'%':''}</td>`).join('')}</tr>`).join('')}
     </tbody></table>`
   }
   function views() {
@@ -55,18 +55,44 @@ export function showPreview(root) {
         <button data-mode="chart">${icon('chart',16)}Chart</button>
         <button data-mode="table">${icon('table',16)}Table</button>
       </div></div>
-      <p>Try both views. Watch the command below change with you.</p>
-      <div class="readings"></div>`
-    function draw() {
+      <p>Try an agent’s steps on sample data. This preview runs locally.</p>
+      <div class="readings"></div>
+      <div class="agent-example">
+        <span role="status">Which hour has the clearest sky?</span>
+        <button type="button" class="run">${icon('play',16)}Run example</button>
+      </div>`
+    const example = body.querySelector('.agent-example')
+    const ask = example.querySelector('button')
+    const answer = example.querySelector('[role=status]')
+    function draw(best) {
       for (const button of body.querySelectorAll('[data-mode]'))
         button.setAttribute('aria-pressed',String(button.dataset.mode===mode))
-      body.querySelector('.readings').innerHTML = mode==='chart' ? chart() : table()
+      const readings = body.querySelector('.readings')
+      readings.innerHTML = mode==='chart' ? chart() : table(best)
       describe('ui.table',{id:'sky',mode})
+      if (best) {
+        code.textContent = `orbit object.get '{"id":"sky"}'\n` + code.textContent
+        const cell = readings.querySelector('td.best')
+        readings.scrollLeft += Math.max(0,cell.getBoundingClientRect().right-readings.getBoundingClientRect().right)
+      }
     }
-    for (const button of body.querySelectorAll('[data-mode]')) button.onclick = async () => {
-      await system.run('ui.table',{id:'sky',mode:button.dataset.mode})
-      draw()
+    async function choose(next,best) {
+      await system.run('ui.table',{id:'sky',mode:next})
+      draw(best)
+      answer.textContent = best
+        ? `${best.Time} has the clearest sky at ${best['Cloud cover']}% cloud cover.`
+        : 'Which hour has the clearest sky?'
+      ask.innerHTML = best ? 'Reset' : icon('play',16)+'Run example'
+      ask.onclick = best ? () => choose('chart') : runExample
     }
+    function runExample() {
+      // Rehearse the two Orbit commands locally, without a model or a VM.
+      const best = get('sky').rows.reduce((a,b)=>a['Cloud cover']<=b['Cloud cover'] ? a : b)
+      return choose('table', best)
+    }
+    ask.onclick = runExample
+    for (const button of body.querySelectorAll('[data-mode]'))
+      button.onclick = () => choose(button.dataset.mode)
     draw()
   }
   function notes() {

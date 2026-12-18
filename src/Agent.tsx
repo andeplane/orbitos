@@ -106,6 +106,9 @@ export function AgentSetup({run,demo}:{run:Run,demo:boolean}) {
     </div>
     {error&&<p className="bad" role="alert">{error}</p>}
     {message&&<p role="status">{message}</p>}
+    {provider&&signedIn&&<p className="welcome-hint">
+      After setup, try asking {clients[provider]} in Terminal <q>Use the orbit CLI to open Aurora field notes, show Sky readings as a table and find the hour with the least cloud cover.</q>
+    </p>}
     {provider&&!signedIn&&!offline&&<p className="welcome-hint">
       Confirm installation if asked. In {clients[provider]}, sign in with {accounts[provider]} and follow the prompts in Firefox inside OrbitOS.
     </p>}

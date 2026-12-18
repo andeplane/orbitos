@@ -58,6 +58,9 @@ h1{font-size:clamp(40px,4.55vw,69px);font-weight:680;letter-spacing:-.023em;line
 .readings th{text-align:left}
 .readings tr:first-child{color:var(--soft)}
 .readings tr:nth-child(2){color:var(--accent);background:#f0edff;font-weight:600}
+.readings td.best{background:#dcf4ec;color:#125b46;font-weight:700}
+.agent-example{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;border-top:1px solid var(--divider);padding-top:12px;font-size:14px;font-weight:600}
+.agent-example .run{min-height:36px}
 .command{gap:10px;color:#ecebff;background:#282647;padding:14px 24px;font-size:13px;min-height:48px}
 .command svg{color:#c1b9ff;flex-shrink:0}
 .command code{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.45}
@@ -178,6 +181,7 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
   .run{padding:10px}
 }
 @media(max-width:410px){
+  .agent-example{font-size:13px;gap:6px;flex-wrap:wrap}
   .features svg,.modes svg{display:none}
   .features button{font-size:12px}
   .example-head h2{font-size:16px}

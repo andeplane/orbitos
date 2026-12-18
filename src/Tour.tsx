@@ -17,10 +17,10 @@ type Props = {
 const readings = seed.objects.find(item=>item.id==='sky')!.rows!
 const titles = {sky:'Welcome to OrbitOS',network:'Connect OrbitOS',agent:'Connect an agent',chatgpt:'Try ChatGPT'}
 
-function Sky({hour,choose,demo}:Pick<Props,'hour'|'choose'|'demo'>) {
+function Sky({hour,choose}:Pick<Props,'hour'|'choose'>) {
   const row=readings.find(r=>r.Time===hour)!
   return <>
-    <p>{demo?'This Linux desktop runs in your browser. ':''}Pick an hour from the sample aurora forecast to build a photography question for ChatGPT.</p>
+    <p>Pick an hour to try a photography question in ChatGPT.</p>
     <div className="tour-legend"><strong>Cloud cover</strong><span>Tromsø · Local time</span></div>
     <div className="tour-readings" role="group" aria-label="Choose an observation time">
       {readings.map(r=><button type="button" key={r.Time} aria-pressed={r.Time===hour}
@@ -111,10 +111,11 @@ export function Tour({step,go,hour,choose,run,demo,hasNotes,onClose,personalize}
       {first&&<div className="welcome-sky"><Icon name="orbit" size={42}/>OrbitOS</div>}
       <div className="welcome-content">
         <h2 ref={heading} id="welcome-title" tabIndex={-1}>{titles[step]}</h2>
+        {first&&<p>OrbitOS is an <strong>agentic operating system</strong> built on Debian Linux. Connect Codex or Claude Code to read notes, run tasks and control your workspace.</p>}
         {first&&<button className="welcome-solo" type="button" onClick={()=>go('agent')}>
           <Icon name="terminal" size={16}/>Connect an agent<Icon name="right" size={15}/>
         </button>}
-        {first&&<Sky demo={demo} hour={hour} choose={choose}/>}
+        {first&&<Sky hour={hour} choose={choose}/>}
         {step==='network'&&<>
           <p>Connect to sign in to Codex or Claude Code, install apps and try ChatGPT in Firefox. You can explore notes and run Linux tasks offline.</p>
           <div className="app-list"><InstallNetwork demo={demo}/></div>

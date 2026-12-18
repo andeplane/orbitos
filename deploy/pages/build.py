@@ -98,11 +98,15 @@ def split_disk(archive, site, expected):
                     str(archive), str(starter)], check=True)
     subprocess.run(["node", str(PAGES.parent / "pages-image/workspace-sdk.test.mjs"),
                     str(MODULES / "@tidemarksh/sdk"), str(archive), str(starter)], check=True)
-    digest = sha256(starter.read_bytes()).hexdigest()
-    workspace = {"sha256": digest, "bytes": starter.stat().st_size}
-    starter.rename(media / f"workspace-{digest}.gz")
+    def publish(path, name):
+        digest = sha256(path.read_bytes()).hexdigest()
+        info = {"sha256": digest, "bytes": path.stat().st_size}
+        path.rename(media / f"{name}-{digest}.gz")
+        return info
+
     manifest = {"bytes": sum(item["bytes"] for item in parts), "sha256": expected,
-                "parts": parts, "workspace": workspace, "hostfs": 1, "desktop": 5}
+                "parts": parts, "workspace": publish(starter, "workspace"),
+                "update": publish(site.parent / "update.tar.gz", "update"), "hostfs": 1, "desktop": 6}
     (site / "disk.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {manifest['bytes']} bytes in {len(parts)} segments against {expected}")
 

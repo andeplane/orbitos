@@ -92,11 +92,19 @@ touch /etc/orbitos-demo
 runuser -u tester -- /usr/local/bin/orbit-install status
 if runuser -u tester -- /usr/local/bin/orbit-install invalid; then exit 1; fi
 runuser -u tester -- python3 - <<'PY'
+import os
+from pathlib import Path
 import pexpect
-run = pexpect.spawn('/usr/local/bin/orbit-assist', ['codex'], encoding='utf8', timeout=8)
-run.expect_exact('Use a private OrbitOS VM')
-run.sendline('')
+home = Path.home()
+(home / 'started').unlink()
+runtime = home / 'runtime'
+runtime.mkdir(mode=0o700)
+os.environ["XDG_RUNTIME_DIR"] = str(runtime)
+run = pexpect.spawn('/usr/local/bin/orbit-assist', ['claude'], encoding='utf8', timeout=8)
+run.expect_exact('Sign in inside Linux')
 run.expect(pexpect.EOF)
+assert (runtime / 'orbit-claude/started').read_text().strip() == str(home / 'Orbit')
+assert not (home / 'started').exists()
 PY
-echo "Passed Xfce keys, local PNG, installation consent and offline demo checks"
+echo "Passed Xfce keys, local PNG, installation consent and Pages temporary home checks"
 TEST

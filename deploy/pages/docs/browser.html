@@ -5,20 +5,18 @@
 <p>Open <a href="../../">OrbitOS</a> in desktop Chrome. The launcher verifies each download segment, unpacks a 64-bit system disk and adds a small initial workspace. Each installation gets a second disk layer that records changes. The guest uses two virtual CPUs and 2 GiB of RAM. Leave additional memory for Chrome and allow at least 6 GiB of available site storage.</p>
 <p>The tab needs service workers, cross-origin isolation, WebAssembly threads, Web Locks and the origin private file system. First boot can take several minutes. A phone or in-car browser may have tighter limits. Use an in-car browser only while parked.</p>
 <p>During the download, the bar shows the share of the compressed image received. Once Linux starts, the clock shows elapsed boot time. The four sections advance when OrbitOS detects each stage. Choose <strong>Show Linux now</strong> to watch the machine boot directly.</p>
-<p>The sample chart and task on the boot screen run separately. Try them without worrying about changes to your disk. Once Linux is ready, the real desktop takes over. Use the icon at the right of the top bar for full screen. Older desktops show this control near the top center.</p>
+<p>The sample chart and task on the boot screen run separately. Try them without worrying about changes to your disk. Once Linux is ready, the real desktop takes over. Use the icon at the right of the top bar for full screen.</p>
 
 <h2 id="tour">Try the tour and ChatGPT</h2>
 <p>In <strong>Welcome</strong>, pick an hour from the sample sky readings. At <strong>Connect OrbitOS</strong>, follow the connection steps below or choose <strong>Skip for now</strong>. At <strong>Connect an agent</strong>, choose Codex or Claude Code, or continue without an agent. The last step, <strong>Try ChatGPT</strong>, suggests a question using that hour. <strong>Open field notes</strong> works offline. Use <strong>Skip all</strong> to go straight to the workspace.</p>
 <ul>
-<li><strong>Inside Linux</strong>, choose <strong>Open ChatGPT</strong> once the guest is online. OrbitOS opens only <code>https://chatgpt.com/</code> in a new private Firefox window. It sends no prompt or workspace content. To use the sample question, select <strong>Copy for Firefox</strong> before opening the window and paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> inside Linux. Stay signed out in this public VM.</li>
+<li><strong>Inside Linux</strong>, choose <strong>Open ChatGPT</strong> once the guest is online. OrbitOS opens only <code>https://chatgpt.com/</code> in a new private Firefox window. It sends no prompt or workspace content. To use the sample question, select <strong>Copy for Firefox</strong> before opening the window and paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> inside Linux.</li>
 <li><strong>In your regular browser</strong>, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> and choose <strong>Open ChatGPT in this browser</strong> to use your own account outside the VM. This works with any saved disk and needs no Linux network connection.</li>
 </ul>
-<p>Availability and sign-in depend on ChatGPT. Choose <strong>Welcome</strong> to replay the tour.</p>
-<p>On Pages, <strong>Assist</strong> returns to <strong>Connect an agent</strong>. You can change your choice in <strong>System → Agent</strong>. To sign in, press <kbd>Ctrl+Alt+M</kbd> (<kbd>Control+Option+M</kbd> on Mac) and choose <a href="../run/#agent">Set up a private agent</a>. The private desktop uses a separate disk. Choose your client again there.</p>
-<p>On the updated desktop, <code>orbit ui.tour</code> opens the tour from Xfce Terminal. <code>orbit desktop.chatgpt</code> opens the fixed ChatGPT address in Linux.</p>
+<p>Web chat is separate from <a href="#agent">signing in to Codex</a>. Choose <strong>Welcome</strong> or run <code>orbit ui.tour</code> in Xfce Terminal to replay the tour. <code>orbit desktop.chatgpt</code> opens the fixed ChatGPT address in Linux.</p>
 
 <h2 id="network">Get online without leaving setup</h2>
-<p>Choose <strong>Offline · Complete setup</strong> in the top bar. On older disks, use the Wi-Fi and folder shortcut at the top center or press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd>. The host browser can download Linux. Programs inside that virtual machine need their own route to the web. Use Node.js 22 or newer on the same computer running Chrome. Leave your desktop open and run the following in your computer’s terminal, outside Linux.</p>
+<p>Choose <strong>Offline · Complete setup</strong> in the top bar. The host browser can download Linux. Programs inside that virtual machine need their own route to the web. Use Node.js 22 or newer on the same computer running Chrome. Leave your desktop open and run the following in your computer’s terminal, outside Linux.</p>
 <pre><code>npx orbitos-connect</code></pre>
 <ol>
 <li>The connector opens a local link in Chrome. Use the same profile as your OrbitOS desktop. If the wrong profile opens, use the link printed in Terminal. Keep this link private.</li>
@@ -26,28 +24,35 @@
 <li>Wait for the green <strong>Network enabled</strong> message in setup or select <strong>Check again</strong>. The bar shows <strong>Connected to internet</strong> after Linux reaches the Debian repository over HTTPS.</li>
 <li>Leave Terminal open while you work. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> there to disconnect.</li>
 </ol>
-<p>To open the link manually, use <code>npx orbitos-connect --no-open</code>. Pairing is single use. A new link is available from the running helper. A tab opened before live pairing was introduced needs one clean shutdown and restart.</p>
+<p>To open the link manually, use <code>npx orbitos-connect --no-open</code>. Pairing is single use. A new link is available from the running helper.</p>
 <p>The helper accepts connections on this computer only. It permits outgoing web traffic to public IPv4 addresses on TCP ports 80 and 443 and forwards DNS to 1.1.1.1. It shares no files unless you request folders. See the <a href="https://github.com/andeplane/orbitos/tree/main/deploy/connect">connector source and limits</a>.</p>
+
+<h2 id="agent">Sign in to Codex or Claude Code</h2>
+<p>You can use the desktop without an AI account. Connect an agent if you want help with notes, files and tasks inside Linux.</p>
+<p class="callout warning"><strong>Only sign in if you trust the site and your disk.</strong> Other projects on this GitHub Pages origin share browser storage. Programs running as the Linux user can access a live session. Use a <a href="../vmware/">dedicated VM</a> for sensitive accounts or files.</p>
+<ol>
+<li>Choose <strong>Welcome → Connect an agent</strong>, <strong>Assist</strong> or <strong>System → Agent</strong>. <a href="#network">Connect Linux</a> and leave the helper running.</li>
+<li>Choose <strong>Codex</strong> or <strong>Claude Code</strong>, then <strong>Open Codex</strong> or <strong>Open Claude Code</strong>. If the terminal asks to install it, type <kbd>y</kbd> and press Enter.</li>
+<li>Choose <strong>Sign in with ChatGPT</strong> in Codex or use your Claude account in Claude Code. Follow the prompts in the private Firefox window inside Linux. Keep that link inside the VM so the browser can return to the client.</li>
+<li>Return to OrbitOS and choose <strong>Check sign-in</strong>. <strong>Signed in</strong> reflects the client’s login check. To try an actual request, ask the agent in Terminal “Use the orbit CLI to summarize my open tasks without changing anything.” Review its permission prompts, especially if you <a href="#files">share folders</a>.</li>
+</ol>
+<p>OrbitOS keeps the installed app, your agent choice and workspace files. The built-in launcher keeps its login and sign-in browser profile in temporary Linux storage. Closing Terminal, disconnecting the helper or choosing <strong>Forget choice</strong> leaves the login active. Sign out in the client or shut down Linux to end the local session.</p>
 
 <h2 id="apps">Choose apps</h2>
 <p>Geany and Firefox come with the disk. Choose <strong>Personalize</strong> on the first or last tour step to set your role, goal and provider preferences. At the end, install individual suggestions or choose <strong>Install all</strong> to queue the missing suggestions. The installer processes one app at a time in Linux, checks the download and tests the executable. Linux keeps working if you close setup. Reopen <strong>System → Linux applications</strong> to inspect the results or retry.</p>
 <pre><code>orbit desktop.network '{"refresh":true}'
 orbit desktop.apps
 orbit desktop.installStatus</code></pre>
-<p class="callout warning">Keep this demo free of secrets. Other projects served from the same GitHub Pages origin share access to browser storage. You can install Codex CLI and Claude Code here. Their account launch controls are disabled on Pages. For personal sign-in, use a <a href="../run/#local">private launcher</a> or a <a href="../vmware/">dedicated VM</a>.</p>
 
-<h2 id="update">Try an updated desktop</h2>
-<p>Updates to the site change the browser launcher. Chrome keeps the Linux installation you already use. If <strong>System</strong> has no <strong>Agent</strong> section or the tour still shows disabled <strong>Offline</strong> rows, follow these steps.</p>
-<ol>
-<li>Save your work. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd> or <kbd>Control</kbd> + <kbd>Option</kbd> + <kbd>M</kbd> on Mac. Choose <strong>Shut down</strong> and wait until it finishes.</li>
-<li>Open <a href="../../#settings">desktop options</a> in the same Chrome profile. If your installation predates this release, choose <strong>Try updated desktop</strong>. Allow room for another disk.</li>
-<li>The new installation starts with a clean workspace. Your existing files, settings and apps stay on the original disk. To return, shut down again and select <strong>Switch to previous desktop</strong>. If you have several older desktops, select the version you want.</li>
-</ol>
-<p>Only one installation runs at a time in this profile. Export a separate backup for each installation you want to keep.</p>
+<h2 id="update">Automatic desktop updates</h2>
+<p>OrbitOS updates its system files on the next boot and keeps your workspace, files and settings on the same disk. If Linux is already running, save your work, press <kbd>Ctrl+Alt+M</kbd> (<kbd>Control+Option+M</kbd> on Mac) and choose <strong>Shut down</strong>. Reopen <a href="../../">OrbitOS</a> in the same Chrome profile.</p>
+<p>If you already have several saved disks, open <a href="../../#settings">desktop options</a> after shutdown and choose a disk, for example <strong>Open saved disk 2</strong>. Each keeps its own data and starts with the current OrbitOS desktop. Only one disk can run at a time.</p>
+<p>If the launcher cannot verify or finish an update, it stops before opening the desktop. Use <strong>Options → Export backup</strong> to keep a copy of your disk. Check your computer’s connection to the site and choose <strong>Start OrbitOS</strong> to retry. Desktop updates work without the Linux network helper.</p>
 
 <h2 id="storage">Back up your work</h2>
 <p>Linux sees an ordinary virtual disk. Chrome keeps its backing files in private site storage. The writable layer grows as you install tools and create files. The 40 GiB virtual size is a limit inside the VM. Available space also depends on your computer and browser quota.</p>
-<p>Use <strong>Shut down → Options → Export backup</strong> to save the selected disk. Store the resulting <code>.orbitvm</code> file somewhere safe. To restore a trusted backup, open <a href="../../#settings">desktop options</a> in a new regular Chrome profile with no saved machine and choose <strong>Restore backup</strong>. Clearing site data can remove every installation in the profile. Backups contain the disk’s data and should be treated as private.</p>
+<p>Use <strong>Shut down → Options → Export backup</strong> to save the selected disk. Export each disk you want to keep. Store the unencrypted <code>.orbitvm</code> files privately. Clearing site data can erase every disk in the profile.</p>
+<p>To restore a trusted OrbitOS backup, open <a href="../../#settings">desktop options</a> in a regular Chrome profile with no saved machine and choose <strong>Restore backup</strong>. OrbitOS updates the restored desktop before use. For a custom Linux disk, use the <a href="../run/#local">local launcher</a>.</p>
 
 <h2 id="files">Share selected host folders</h2>
 <p>Choose <strong>Share folders</strong> in the top bar for read-only setup instructions. When folders are mounted, the same menu shows the count, paths and permissions. Pick a folder to open it in Linux. Agents can show the menu with <code>orbit ui.folders</code>. Folder access starts at boot. Shut down OrbitOS and stop any previous connector. Use macOS or Linux with Python 3.9+ and Node.js 22+. In a parent directory with two non-sensitive folders named <code>docs</code> and <code>src</code>, run the following.</p>

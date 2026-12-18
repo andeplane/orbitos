@@ -2,15 +2,13 @@
 
 Use the **Debian 13 Xfce** desktop in the current browser VM or a newly built local VM. Open **System** to choose tools, or run the commands below in **Terminal Emulator** as the regular desktop user. Geany works offline. The separate 32-bit embedded Linux shell cannot run these packages.
 
-On the public demo, run `npx orbitos-connect` on your computer and keep it running. Wait for the guest network check to succeed before installing. Allow several gigabytes of free space for all four tools. Installation uses the guest disk, and downloading and unpacking each package can take time under browser emulation. Existing saved disks keep their original installer.
-
-**Use a private VM for account access.** The public demo allows package installation but disables Orbit’s Codex and Claude launch and sign-in actions. Do not enter credentials in the public VM, including in editors or the shell.
+On the public demo, run `npx orbitos-connect` on your computer and keep it running. Wait for **Network enabled** before installing. Allow several gigabytes of free space for all four tools. Installation uses the guest disk, and downloading and unpacking each package can take time under browser emulation. You can [connect an agent](#connect-an-agent-in-the-browser) directly from **Welcome** or **System**.
 
 ```sh
 orbit-install status
 ```
 
-Pick the tools you want. Each install command downloads one verified tool into the VM. Open a terminal in your project folder before launching an app.
+Pick the tools you want. Each install command downloads one verified tool into the VM. For agent sign-in on Pages, use **Assist** or run `orbit-assist codex` or `orbit-assist claude` in Xfce Terminal. This starts the client in `~/Orbit` with temporary login storage, even if you installed the client before the desktop update. Older standalone launchers can save credentials to disk.
 
 | App | Install for this account | Launch in the current folder, private VM |
 | --- | --- | --- |
@@ -26,15 +24,28 @@ orbit desktop.installAll '{"apps":"codex,vscode"}'
 orbit desktop.installStatus
 ```
 
-The installer never asks for an AI token. In a private VM, complete any account login in the provider's application when you launch it. The terminal clients can work on files visible to your Debian account. Keep provider credentials out of workspace objects, shell commands and VM images you share.
+The installer never asks for an AI token. The terminal clients can work on files visible to your Debian account, including shared folders. Review permission prompts. Keep provider credentials out of workspace objects, shell commands and VM images you share.
+
+## Connect an agent in the browser
+
+OrbitOS works without an AI account. **Only sign in if you trust the site and your saved disk.** Other projects on the same GitHub Pages origin can access browser storage. Programs running as your Linux user can access a live session. Use an [isolated VM](FULL-OS.md) for confidential files or sensitive accounts.
+
+1. Open **Welcome → Connect an agent**, **Assist** or **System → Agent**. [Connect Linux to the web](README.md#start-with-internet) and leave the helper running.
+2. Choose **Codex** or **Claude Code**, then **Open Codex** or **Open Claude Code**. If Terminal offers to install the client, type `y` and press Enter.
+3. In Codex, choose [Sign in with ChatGPT](https://learn.chatgpt.com/docs/auth). In Claude Code, choose your Claude account. Follow the provider prompts in the private Firefox window inside Linux. Keep the link in that window so it can return to the client in the VM. You can use Codex without opening the ChatGPT website separately.
+4. Return to OrbitOS and choose **Check sign-in**. **Signed in** reports the client's login status. OrbitOS makes no test request to a model. Try [a read-only task](#try-the-connection-to-orbitos) in the terminal.
+
+The Pages launcher keeps the client's login, configuration and normal history in temporary Linux storage for this boot, along with the sign-in browser profile. Closing Terminal, switching agents, disconnecting the helper or choosing **Forget choice** leaves the session in place. Sign out in the client or shut down Linux to end the local session. The installed app, preferred agent and files in `~/Orbit` stay on disk.
+
+Use the OrbitOS launcher and installer. A separately installed client or custom credential path can save credentials to disk. The temporary session does not protect data you copy into files, share with an agent or send to a provider.
 
 ## Connect an agent on a private desktop
 
-On the public demo, **Assist** opens the **Connect an agent** tour step. Press **Ctrl+Alt+M** (**Control+Option+M** on Mac) and choose **Set up a private agent**. The private desktop uses a separate disk, so choose your client again there.
+The [local launcher](README.md#install-apps-and-use-personal-accounts) and native VMs have separate disks. Choose your client again there. The client manages its own login and can retain it across reboots.
 
 1. In **Welcome → Connect an agent** or **System → Agent**, select **Codex** or **Claude Code**. This saves your preference for **Assist**.
 2. Choose **Open Codex** or **Open Claude Code**. Confirm installation if prompted. In the terminal, [sign in with ChatGPT](https://learn.chatgpt.com/docs/auth) in Codex or sign in directly in [Claude Code](https://code.claude.com/docs/en/legal-and-compliance). For sign-in outside the VM, see [Sign in through your regular browser](#sign-in-through-your-regular-browser).
-3. Return to OrbitOS and choose **Check again**. **Signed in** means the client reports a saved login. OrbitOS makes no test request to a model.
+3. Return to OrbitOS and choose **Check sign-in** to see the client's login status.
 
 **Assist** opens your chosen client in `~/Orbit`. Use **System → Agent** to switch clients. **Forget choice** clears only your preference. To sign out, use the client itself.
 
@@ -60,7 +71,7 @@ For a separate Debian 13 desktop, the script is [deploy/apps/orbit-install](depl
 
 ## Test without signing in
 
-From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh`. This networked test installs all four tools in a disposable Debian 13 container. It mounts the native service, desktop assets and app scripts read-only. It checks the batch API, command paths, desktop launchers, version output and restrictions on launching assistants. No desktop session or provider credentials are required. A version check cannot verify a graphical session or an authenticated model request.
+From the repository root on a Linux Docker worker, run `sh tests/install-apps.sh`. This networked test installs all four tools in a disposable Debian 13 container. It mounts the native service, desktop assets and app scripts read-only. It checks the batch API, command paths, desktop launchers and version output. No desktop session or provider credentials are required. A version check cannot verify a graphical session or an authenticated model request.
 
 ## Sign in through your regular browser
 

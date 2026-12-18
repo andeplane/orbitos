@@ -22,7 +22,7 @@ const options = {cwd:root, timeout:15000, encoding:'utf8', env:{
 const cli = (name, args = {}, stdin = false) => JSON.parse(execFileSync(tool,
   [name, stdin ? '-' : JSON.stringify(args)], {...options, input:stdin ? JSON.stringify(args,null,2) : ''}))
 
-let daemon
+let daemon, demoRuntime
 async function stop() {
   if (!daemon || daemon.exitCode !== null || daemon.signalCode !== null) return
   const exit = once(daemon, 'exit')
@@ -354,7 +354,12 @@ exit ${code}
 
   const agentArgs = join(home,'assist-args')
   const preference = join(home,'.local/share/orbitos/assist-provider')
-  writeFileSync(join(bin,'orbit-assist'), '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/assist.tmp"\n/bin/mv "$HOME/assist.tmp" "$HOME/assist-args"\n', {mode:0o700})
+  symlinkSync(join(root,'deploy/apps/orbit-assist'),join(home,'real-assist'))
+  writeFileSync(join(bin,'orbit-assist'), `#!/bin/sh
+if [ "$1" = --session-status ]; then exec "$HOME/real-assist" "$@"; fi
+printf "%s\\n" "$@" > "$HOME/assist.tmp"
+/bin/mv "$HOME/assist.tmp" "$HOME/assist-args"
+`, {mode:0o700})
   async function checkAssist(command,args,provider) {
     assert.deepEqual(cli(command,args),{started:'orbit-assist'})
     for (let i=0;i<100&&!existsSync(agentArgs);i++) await delay(20)
@@ -403,7 +408,8 @@ exit ${code}
 
   // Simulate the read-only image marker in this child only, without touching /etc.
   await stop()
-  options.env.XDG_RUNTIME_DIR = join(home,'demo-runtime')
+  demoRuntime = mkdtempSync('/dev/shm/orbit-agent-')
+  options.env.XDG_RUNTIME_DIR = demoRuntime
   rmSync(checked)
   const marker = join(home,'demo.mjs')
   writeFileSync(marker,`import fs from 'node:fs'
@@ -412,12 +418,19 @@ exit ${code}
     fs.existsSync=path=>path==='/etc/orbitos-demo'||exists(path)
     syncBuiltinESMExports()`)
   await start(false,marker)
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'codex',demo:true,installed:false,state:'missing'})
+  stubAgent('claude',1)
   assert.deepEqual(cli('desktop.configureAgent',{provider:'claude'}),{provider:'claude'})
-  assert.equal(spawnSync(tool,['desktop.connectAgent','{"provider":"codex"}'],options).status,1)
-  assert.equal(spawnSync(tool,['desktop.assist'],options).status,1)
-  assert.deepEqual(cli('desktop.agentStatus'),{provider:'claude',demo:true,installed:true,state:'private-only'})
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'claude',demo:true,installed:true,state:'signed-out'})
+  assert.equal(readFileSync(join(demoRuntime,'orbit-claude/checked-agent'),'utf8'),'/ auth status\n')
+  stubAgent('codex',0)
+  await checkAssist('desktop.connectAgent',{provider:'codex'},'codex')
+  await checkAssist('desktop.assist',{},'codex')
+  await checkAssist('desktop.launch',{app:'claude'},'claude')
+  assert.deepEqual(cli('desktop.agentStatus'),{provider:'codex',demo:true,installed:true,state:'signed-in'})
+  assert.equal(readFileSync(join(demoRuntime,'orbit-codex/checked-agent'),'utf8'),'/ login status\n')
   assert.ok(!existsSync(agentArgs) && !existsSync(checked))
-  console.log('PASS Demo remembers preferences without starting clients or checking accounts.')
+  console.log('PASS Pages routes Assist and CLI-only login status through per-provider temporary homes.')
 }
 
 try { await test() }
@@ -427,5 +440,6 @@ catch (error) {
   process.exitCode = 1
 } finally {
   await stop()
+  if (demoRuntime) rmSync(demoRuntime,{force:true,recursive:true})
   rmSync(home,{force:true,recursive:true})
 }

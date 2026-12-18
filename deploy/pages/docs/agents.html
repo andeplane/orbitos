@@ -1,6 +1,14 @@
 <h1>Control OrbitOS from an agent or terminal</h1>
 <p>Start with a question you can verify on screen. Which documents use the current forecast? An agent can answer by following object IDs, then open the relevant document for you. Both of you work on the same saved objects.</p>
-<p>The main walkthrough uses <strong>Xfce Terminal</strong> inside a running <a href="../vmware/">Debian VM</a> or <a href="../docker/">Docker desktop</a>. Sign in as the desktop owner. In OrbitOS, choose <strong>Terminal</strong> and then <strong>Open system terminal</strong>. You can run the examples yourself before giving an agent access.</p>
+
+<h2 id="signin">Sign in with ChatGPT or Claude</h2>
+<p>Agent setup is optional. To try the examples yourself, choose <strong>Terminal → Open system terminal</strong> in OrbitOS.</p>
+<ol>
+  <li>Open <strong>System → Agent</strong> or <strong>Welcome → Connect an agent</strong>. In the browser demo, <a href="../browser/#network">connect Linux</a> by running <code>npx orbitos-connect</code> on your computer. Keep the helper running.</li>
+  <li>Choose <strong>Codex</strong> for ChatGPT or <strong>Claude Code</strong> for Claude. Choose <strong>Open Codex</strong> or <strong>Open Claude Code</strong> and confirm installation in Terminal if prompted.</li>
+  <li>Sign in through the client and follow the prompts in Firefox inside Linux. Return to OrbitOS and choose <strong>Check sign-in</strong>. ChatGPT web chat has a separate login.</li>
+</ol>
+<p class="callout warning">Only sign in on a site and disk you trust. The <a href="../browser/#agent">public browser demo</a> shares site storage with other projects. Your choice persists, and shutting down Linux ends the local agent session. Use a <a href="../vmware/">dedicated VM</a> for sensitive work.</p>
 
 <h2 id="access">Choose what the agent can reach</h2>
 <ul>
@@ -102,8 +110,8 @@ orbit mounts.list</code></pre>
 <p>Use <strong>Welcome → Connect an agent</strong> or <strong>System → Agent</strong>. These commands save the same preference and check the client’s local sign-in status without opening a terminal.</p>
 <pre><code>orbit desktop.configureAgent '{"provider":"codex"}'
 orbit desktop.agentStatus</code></pre>
-<p>Use <code>claude</code> for Claude Code or <code>none</code> for <strong>Forget choice</strong>. Clearing a preference leaves the client session intact. The demo reports <code>private-only</code>. Choose your client again on a <a href="../run/#agent">private desktop</a> to sign in.</p>
-<p>On a private desktop, <code>orbit desktop.connectAgent '{"provider":"codex"}'</code> opens the interactive client and remembers your choice. Confirm installation and sign in there if prompted. Run <code>orbit desktop.agentStatus</code> again. A <code>signed-in</code> result reflects the client’s login check. OrbitOS makes no test request to a model.</p>
+<p>Use <code>claude</code> for Claude Code or <code>none</code> for <strong>Forget choice</strong>. Clearing a preference leaves the client session intact. On Pages, <a href="../browser/#agent">connect Linux and review the sign-in precautions</a> first. The built-in client login ends when Linux shuts down. Your chosen agent and workspace files persist.</p>
+<p><code>orbit desktop.connectAgent '{"provider":"codex"}'</code> opens the interactive client and remembers your choice. Confirm installation in Terminal if prompted, then sign in with ChatGPT for Codex or with Claude for Claude Code. On Pages, follow the prompts in Firefox inside Linux. Run <code>orbit desktop.agentStatus</code> again. A <code>signed-in</code> result reflects the client’s login check. OrbitOS makes no test request to a model.</p>
 <p>Use <code>orbit desktop.assist</code> to open your preferred client or <code>orbit desktop.assist '{"provider":"claude"}'</code> to open Claude Code once. Review which files and workspace data your chosen client can send to its provider.</p>
 
 <h2 id="headless">Run without a visible desktop</h2>

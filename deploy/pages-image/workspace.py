@@ -1,7 +1,10 @@
-"""Prepare a small QCOW2 starter layer for the first install of the Pages demo."""
+"""Prepare matching starter and in-place update packages for browser desktops."""
 
 import argparse
 import errno
+import gzip
+import io
+import tarfile
 from hashlib import sha256
 import json
 import os
@@ -92,11 +95,8 @@ def replace_once(body, old, new):
     return body.replace(old, new)
 
 
-def customize():
-    view = debugfs("-R", "cat " + VIEW).decode()
-    required(sha256(debugfs("-R", "cat " + DESKTOP)).hexdigest() ==
-             "20b72ca2e9ad480a43b69f875f1ebb38a0b5ade3d5c5b45e606a1e6dc6287a80",
-             "Unexpected native desktop source")
+def system_files():
+    view = (SOURCE / "tools/view.mjs").read_text(encoding="utf-8")
     native = (SOURCE / "tools/native.mjs").read_text(encoding="utf-8")
     # Restrict kiosk mode to the initial OrbitOS window. A normal browser
     # launched later must not be redirected into the kiosk profile.
@@ -125,13 +125,6 @@ def customize():
       catch(error){if(error.code!=='EEXIST')console.warn('Could not mark the display ready.')}
       return
     }""")
-    # Fresh disks receive the current desktop bundle and its matching styles.
-    required(sha256(debugfs("-R", "cat " + APP)).hexdigest() ==
-             "57404823340a4abefd0f5b1797a7996e1fbb9c74f3d9b18ead0ed4c8ca15a3d4",
-             "Unexpected guest desktop bundle")
-    required(sha256(debugfs("-R", "cat " + STYLE)).hexdigest() ==
-             "0765f03c081f605f16f138825be886d7738a42d6c19fde2af10d9683892781de",
-             "Unexpected guest desktop styles")
     app = (SOURCE / "web/app.mjs").read_bytes()
     style = (SOURCE / "web/style.css").read_bytes()
     required(style, "Missing desktop styles")
@@ -139,13 +132,42 @@ def customize():
              b"This public demo has no guest internet access" not in app,
              "Rebuild web/app.mjs before preparing the Pages workspace")
     fsunit = "/etc/systemd/system/orbit-hostfs.service"
-    files = {fsunit: (HERE / "orbit-hostfs.service").read_bytes(),
+    return {fsunit: (HERE / "orbit-hostfs.service").read_bytes(),
              INSTALLER: (SOURCE / "deploy/apps/orbit-install").read_bytes(),
              ASSISTANT: (SOURCE / "deploy/apps/orbit-assist").read_bytes(),
              "/opt/orbit/tools/orbit-hostfs.py": (HERE / "orbit-hostfs.py").read_bytes(),
              "/etc/modules-load.d/orbit-hostfs.conf": b"fuse\n",
              DESKTOP: native.encode(), VIEW: view.encode(), APP: app, STYLE: style,
              UNIT + ".service": (HERE / "workspace-ready.service").read_bytes()}
+
+
+def write_update(files, target):
+    # Only system files from the starter. No disk blocks, home directories,
+    # browser profiles or preferences are part of an update.
+    payload = {"apply": (HERE / "workspace-update.sh").read_bytes()}
+    payload.update({name.lstrip("/"): data for name, data in files.items()})
+    with target.open("xb") as output, gzip.GzipFile(
+            filename="", mode="wb", fileobj=output, mtime=0) as archive, tarfile.open(
+            mode="w|", fileobj=archive, format=tarfile.USTAR_FORMAT) as tar:
+        for name, data in sorted(payload.items()):
+            item = tarfile.TarInfo("orbit-update/" + name)
+            item.mode = 0o755 if "/" + name in (INSTALLER, ASSISTANT) else 0o644
+            item.mtime = FIXED_TIME
+            item.size = len(data)
+            tar.addfile(item, io.BytesIO(data))
+    with tarfile.open(target) as check:
+        for name, data in payload.items():
+            required(check.extractfile("orbit-update/" + name).read() == data, "Bad update payload")
+
+
+def customize(files):
+    for name, expected in {
+        DESKTOP: "20b72ca2e9ad480a43b69f875f1ebb38a0b5ade3d5c5b45e606a1e6dc6287a80",
+        VIEW: "52c7bcf2f61a1856e172288de6e9fda6e69b40664164b5a34163067dfe0c0dce",
+        APP: "57404823340a4abefd0f5b1797a7996e1fbb9c74f3d9b18ead0ed4c8ca15a3d4",
+        STYLE: "0765f03c081f605f16f138825be886d7738a42d6c19fde2af10d9683892781de",
+    }.items():
+        required(sha256(debugfs("-R", "cat " + name)).hexdigest() == expected, "Unexpected " + name)
     commands = [f"set_current_time @{FIXED_TIME}", "mkdir /mnt/host",
                 "set_inode_field /mnt/host mode 040755",
                 "set_inode_field /mnt/host uid 0", "set_inode_field /mnt/host gid 0",
@@ -228,7 +250,9 @@ def main():
         required(digest("image-0") == BASE_DISK, "Unexpected base disk")
         run("qemu-img", "convert", "-f", "qcow2", "-O", "raw", "image-0", "original.raw")
         offset, size = extract_root()
-        customize()
+        files = system_files()
+        customize(files)
+        write_update(files, target.with_name("update.tar.gz"))
         make_overlay(offset, size)
         with open("disk.qcow2.gz", "xb") as out:
             run("gzip", "-n", "-9", "-c", "disk.qcow2", stdout=out)

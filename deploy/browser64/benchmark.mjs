@@ -63,18 +63,36 @@ try {
   await page.waitForTimeout(6000)
   await capture('welcome')
   log(await screen.evaluate(c=>({width:c.width,height:c.height,desktop:JSON.parse(localStorage.getItem('orbitos.pages.v1')).desktop})))
-  // The right-hand margin of the document dims when a dialog opens.
-  // Look for the transition in a small patch away from the mouse and cursor.
-  const waitForDialog = open => page.waitForFunction(open=>{
+  // Only Welcome dims the workspace. Check the white document margin and
+  // the dark OrbitOS toolbar to avoid mistaking a blank Firefox page for it.
+  const waitForDesktop = () => page.waitForFunction(()=>{
     const c=document.querySelector('#screen')
-    const data=c.getContext('2d').getImageData(c.width*.755,c.height*.43,10,10).data
+    const ctx=c.getContext('2d')
+    const data=ctx.getImageData(c.width*.755,c.height*.43,10,10).data
     let light=0
     for(let i=0;i<data.length;i+=4)if(data[i]>215)light++
-    return open ? light<10 : light>90
+    if(light<90)return false
+    const top=ctx.getImageData(c.width*.5,0,1,c.height*.4).data
+    let dark=0
+    for(let i=0;i<top.length;i+=4)
+      if(Math.abs(top[i]-31)<5&&Math.abs(top[i+1]-30)<5&&Math.abs(top[i+2]-64)<5)dark++
+    return dark>=12
+  },null,{timeout:60000})
+  // Sample a narrow strip in the gap between the title and detail of the
+  // selected row. The palette leaves the surrounding desktop unchanged.
+  const waitForPalette = open => page.waitForFunction(open=>{
+    const c=document.querySelector('#screen')
+    const data=c.getContext('2d').getImageData(c.width*.5+32,c.height*.1,1,c.height*.45).data
+    let run=0
+    for(let i=0;i<data.length;i+=4){
+      const accent=Math.abs(data[i]-88)<5&&Math.abs(data[i+1]-73)<5&&Math.abs(data[i+2]-200)<5
+      run=accent?run+1:0
+      if(run>=24)return open
+    }
+    return !open
   },open,{timeout:40000})
-  await waitForDialog(true)
   await page.keyboard.press('Escape')
-  await waitForDialog(false)
+  await waitForDesktop()
   await page.waitForTimeout(3000)
   await capture('desktop')
   await measure()
@@ -90,19 +108,21 @@ try {
     log({reboot:true})
     await screen.focus()
     await page.waitForTimeout(6000)
-    await waitForDialog(false)
+    await waitForDesktop()
     await capture('sharper')
     await measure()
   }
 
   async function measure() {
+    await screen.focus()
+    await waitForPalette(false)
     const width=await screen.evaluate(c=>c.width)
     const samples = {F3:[],Escape:[]}
     for (let i=0;i<7;i++) {
       for (const key of ['F3','Escape']) {
         const before=ms()
         await page.keyboard.press(key)
-        await waitForDialog(key==='F3')
+        await waitForPalette(key==='F3')
         const latency=ms()-before
         log({key,iteration:i,latency})
         if(i>0)samples[key].push(latency)

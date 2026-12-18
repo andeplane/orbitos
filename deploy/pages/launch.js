@@ -5,7 +5,7 @@ import {typeLine} from './keyboard.js'
 import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
-const latest = 5
+const latest = 6
 const version = disk => disk.desktop ?? 1
 const uid = () => crypto.randomUUID()
 const local = () => JSON.parse(localStorage.getItem(key) || 'null')
@@ -52,33 +52,16 @@ function report(e) {
   $('error').textContent = e.message || String(e)
   state('Check setup')
 }
-const choices = document.createElement('div')
-choices.className = 'controls'
-choices.style.cssText = 'justify-content:center;color:var(--ink)'
-$('switch-desktop').before(choices)
-function desktopChoices() {
-  const saved = disks(current)
-  const upgrade = current && !saved.some(disk=>version(disk)>=latest)
-  const targets = saved.slice(1)
-  if (upgrade) targets.unshift(null)
-  $('upgrade-note').hidden = !upgrade || !active
-  $('update').hidden = $('switch-hint').hidden = !targets.length
-  $('switch-hint').textContent = 'After shutdown, you can choose a desktop. Each keeps its own files and apps.'
-  if (!targets.length) return
-  $('update-info').textContent = 'Desktop v'+version(current)+' is selected. '+(upgrade
-    ? 'Try the new agent settings on a separate disk. Your existing desktops and files stay here.'
-    : 'Each desktop keeps its own files and apps. Switch here after shutdown.')
-  const first = $('switch-desktop')
-  choices.replaceChildren(first)
-  targets.forEach((target,index)=>{
-    const button = index ? document.createElement('button') : first
-    button.textContent = !target ? 'Try updated desktop' : targets.length>1
-      ? 'Switch to desktop v'+version(target)
-      : version(target)>version(current) ? 'Switch to updated desktop' : 'Switch to previous desktop'
+function savedDisks() {
+  const others = disks(current).slice(1)
+  $('update').hidden = !others.length
+  $('saved-disks').replaceChildren(...others.map((disk,index)=>{
+    const button = document.createElement('button')
+    button.textContent = 'Open saved disk '+(index+2)
     button.setAttribute('aria-describedby','update-info')
-    button.onclick = ()=>locked(switchDesktop,target?.directory)
-    if (index) choices.append(button)
-  })
+    button.onclick = ()=>locked(selectDisk,disk.directory)
+    return button
+  }))
 }
 function paint() {
   current = check(local())
@@ -89,7 +72,7 @@ function paint() {
   $('idle').hidden = active
   $('intro').hidden = !active
   $('configure').classList.toggle('idle',!active)
-  desktopChoices()
+  savedDisks()
   $('start').textContent = current ? 'Start OrbitOS' : 'Try again'
   $('usage').textContent = current
     ? 'Backups include only the selected desktop. Export each disk before clearing site data.'
@@ -141,7 +124,7 @@ async function locked(fn, target) {
   const preview = $('preview')
   const cycle = new AbortController()
   let transferred = false
-  if (fn === launch || fn === switchDesktop) {
+  if (fn === launch || fn === selectDisk) {
     // The preview is optional. Never make a boot wait on its assets or actions.
     import('./preview.js').then(({showPreview})=>{
       if (!cycle.signal.aborted && !$('configure').hidden) showPreview(preview)
@@ -266,12 +249,22 @@ async function download(output) {
   try { await stream.pipeThrough(new DecompressionStream('gzip')).pipeThrough(diskWrites()).pipeTo(output) }
   finally { abort.abort() }
 }
-async function install(previous) {
+async function checkRelease() {
   const response = await fetch('./disk.json',{cache:'no-store'})
   manifest = response.ok && await response.json()
   if (!manifest?.parts?.length) throw Error('OrbitOS could not reach the download. Check your connection and try again.')
-  if (previous && (manifest.desktop!==latest || !manifest.workspace)) throw Error('The updated desktop could not be verified. Your saved disks are unchanged.')
-  if (sharing && manifest.hostfs!==1) throw Error('This image has no folder support yet. Reopen the connector link after the site updates.')
+  const valid = file => Number.isSafeInteger(file?.bytes) && file.bytes>0 && file.bytes<=32*1024**2 &&
+    typeof file.sha256==='string' && /^[a-f0-9]{64}$/.test(file.sha256)
+  if (manifest.desktop!==latest || manifest.hostfs!==1 || !valid(manifest.workspace) || !valid(manifest.update) ||
+      current && version(current)>manifest.desktop)
+    throw Error('The current desktop could not be verified. Reload this page to try again.')
+}
+
+function updated(record) {
+  return {...record,workspace:true,hostfs:true,desktop:manifest.desktop,release:manifest.update.sha256}
+}
+
+async function install() {
   status('Downloading Linux')
   progress(0,manifest.bytes)
 
@@ -290,13 +283,10 @@ async function install(previous) {
     if (data.byteLength<32 || data.getUint32(0)!==0x514649fb || data.getBigUint64(8)!==0n)
       throw Error('The OrbitOS image could not be verified. Retry the download.')
     // Seed only a brand-new writable disk. Never reapply to saved work.
-    if (manifest.workspace) {
-      $('progress').removeAttribute('value')
-      await workspace(dir, manifest.workspace)
-    }
-    const record = {uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1,workspace:!!manifest.workspace,hostfs:manifest.hostfs===1}
-    if ([2,3,4,latest].includes(manifest.desktop) && manifest.workspace) record.desktop = manifest.desktop
-    if (previous) record.other = previous
+    const workspace = await verifiedPackage('workspace',manifest.workspace)
+    const file = await dir.getFileHandle('disk.qcow2',{create:true})
+    await new Blob([workspace]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(await file.createWritable())
+    const record = updated({uuid:uid(),name:'OrbitOS Desktop',directory,arch:'amd64',version:1})
     localStorage.setItem(key,JSON.stringify(record))
     return record
   } catch (error) {
@@ -304,17 +294,38 @@ async function install(previous) {
     throw error
   }
 }
-async function workspace(dir, {sha256,bytes}) {
-  preparing('Preparing your workspace','Adding the OrbitOS apps.')
-  if (!/^[a-f0-9]{64}$/.test(sha256)) throw Error('Invalid workspace checksum.')
-  const response = await fetch('./media/workspace-'+sha256+'.gz')
-  if (!response.ok) throw Error('Workspace download interrupted. Try again.')
+async function verifiedPackage(name, {sha256,bytes}) {
+  preparing(name==='update' ? 'Updating OrbitOS' : 'Preparing your workspace',
+    name==='update' ? 'Keeping your files and installed apps.' : 'Adding the OrbitOS apps.')
+  const response = await fetch('./media/'+name+'-'+sha256+'.gz')
+  if (!response.ok) throw Error('Desktop download interrupted. Try again.')
   const data = await response.arrayBuffer()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
   if (data.byteLength !== bytes || Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('') !== sha256)
-    throw Error('The workspace could not be verified. Try again.')
-  const file = await dir.getFileHandle('disk.qcow2',{create:true})
-  await new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).pipeTo(await file.createWritable())
+    throw Error('The desktop download could not be verified. Try again.')
+  return data
+}
+
+// The second drive is temporary installation media, never a replacement
+// for disk.qcow2. Tidemark reuses any existing overlay, so discard only
+// our own scratch drive before every retry, including after a tab crash.
+async function updateMedia(dir, at) {
+  const data = await verifiedPackage('update',manifest.update)
+  const image = new Uint8Array(Math.ceil(data.byteLength / 512) * 512)
+  image.set(new Uint8Array(data))
+  await removeMedia(dir)
+  return {image,at:at('orbit-update.qcow2')}
+}
+async function removeMedia(dir) {
+  try { await dir.removeEntry('orbit-update.qcow2') }
+  catch(error) { if(error.name!=='NotFoundError') throw error }
+}
+
+// Debian's systemd reads the one-boot drop-in from an SMBIOS OEM string.
+// It runs the verified package before graphical login, on OrbitOS only.
+function updateCredentials() {
+  const hook = "[Service]\nExecStartPre=/bin/sh -ec 'test -f /etc/orbitos-demo; tar xzf /dev/vdb -C /run; sh /run/orbit-update/apply'\n"
+  return ['io.systemd.credential.binary:systemd.unit-dropin.lightdm.service='+btoa(hook)]
 }
 let pairing, connection, sharing=false
 async function network() {
@@ -342,8 +353,6 @@ async function network() {
 async function launch() {
   const assets = new URL('./sdk/modules/',location.href).href
   const {createMachine,opfs,testRelay} = await import('./sdk/packages/sdk/src/index.js')
-  if (sharing && current && !current.hostfs)
-    throw Error('Your disk predates shared folders. Open the private link in a new Chrome profile for a separate desktop. Your existing disk is unchanged.')
   if (pairing !== undefined || connection) status('Connecting through this computer…')
   const net = await network()
   if (net) {
@@ -351,27 +360,40 @@ async function launch() {
     catch { throw Error('Could not reach orbitos-connect. Restart the command and open its local link.') }
   }
   connectorStatus(net ? 'connecting' : 'off')
+  await checkRelease()
   const record = current || await install()
-  $('desktop-full').classList.toggle('legacy',version(record)<2)
+  const upgrading = record.release!==manifest.update.sha256 || version(record)!==manifest.desktop
   const at = name => opfs(record.directory+'/'+name)
   state('Booting')
   preparing('Opening your disk','Startup can take a few minutes.')
   const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(record.directory)
   await dir.getFileHandle('base.qcow2')
+  const drives = [{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
+  await dir.getFileHandle('disk.qcow2')
+  if (upgrading) {
+    drives.push(await updateMedia(dir,at))
+  }
   const guest = vm = await createMachine({
     net:net ?? deferredNet, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
     assets, memoryMib:2048, cpus:2, screen:'virtio',
-    varsAt:at('uefi.fd'), disks:[{image:at('base.qcow2'),at:at('disk.qcow2'),sizeGib:40}]
+    varsAt:at('uefi.fd'), disks:drives, smbiosStrings:upgrading ? updateCredentials() : []
   })
   $('machine').inert = true
   $('machine').hidden = false
   const signal = Promise.withResolvers()
   const detach = []
   try {
-    const boot = beginBoot()
+    const boot = beginBoot(upgrading)
+    const update = upgrading && {
+      complete() {
+        if (local()?.directory!==record.directory) throw Error('The selected disk changed.')
+        localStorage.setItem(key,JSON.stringify(updated(record)))
+      },
+      fail() { signal.reject(Error('OrbitOS could not finish updating. Retry or export your saved disk under Options.')) }
+    }
     detach.push(boot.stop)
     detach.push(guest.attachScreen($('screen')), fitGuestDisplay($('screen'),guest,$('quality')),
-      desktopHandoff(guest,boot,record.workspace), setupPower(record),
+      desktopHandoff(guest,boot,update), setupPower(),
       guest.on('relay', link => {
         if (net || connection) connectorStatus(link?.state === 'connected' ? 'connected'
           : link?.state === 'connecting' ? 'connecting' : 'lost')
@@ -393,29 +415,24 @@ async function launch() {
     for (const remove of detach) remove()
     if (!net) connection = undefined
     await guest.dispose()
+    if (upgrading) await removeMedia(dir)
     if (document.fullscreenElement) await document.exitFullscreen()
   }
 }
-// Move the chosen disk to the front. Installing uses a fresh directory and
-// publishes the new record only after all image checks and writes succeed.
-async function switchDesktop(directory) {
-  if (directory) {
-    const saved = disks(current)
-    const index = saved.findIndex(disk=>disk.directory===directory)
-    if (index<1) throw Error('The selected desktop changed. Choose again.')
-    saved.unshift(...saved.splice(index,1))
-    const next = saved.reduceRight((other,disk)=>{
-      const entry = {...disk}
-      if (other) entry.other = other
-      else delete entry.other
-      return entry
-    },null)
-    localStorage.setItem(key,JSON.stringify(next))
-    current = next
-  } else {
-    if (!current || disks(current).some(disk=>version(disk)>=latest)) throw Error('Check the selected desktop and try again.')
-    current = await install(current)
-  }
+// Some earlier versions created multiple disks. Apply the same release
+// check to every disk, including restored backups, before handing it over.
+async function selectDisk(directory) {
+  const saved = disks(current)
+  const index = saved.findIndex(disk=>disk.directory===directory)
+  if (index<1) throw Error('The selected disk changed. Choose again.')
+  saved.unshift(...saved.splice(index,1))
+  current = saved.reduceRight((other,disk)=>{
+    const entry = {...disk}
+    if (other) entry.other = other
+    else delete entry.other
+    return entry
+  },null)
+  localStorage.setItem(key,JSON.stringify(current))
   await launch()
 }
 $('start').onclick=()=>locked(launch)
@@ -441,7 +458,7 @@ $('incoming').onchange=event=>{
   })
 }
 $('remove').onclick=()=>locked(async()=>{
-  if (!confirm('Permanently delete the selected desktop v'+version(current)+' and all its files? Other saved desktops will stay here.')) return
+  if (!confirm('Permanently delete the selected disk and all its files? Other saved disks will stay here.')) return
   await (await navigator.storage.getDirectory()).removeEntry(current.directory,{recursive:true})
   if (current.other) localStorage.setItem(key,JSON.stringify(current.other))
   else localStorage.removeItem(key)

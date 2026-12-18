@@ -9,6 +9,7 @@ on:
       - 'deploy/pages-image/workspace*'
       - 'deploy/pages-image/orbit-hostfs.*'
       - 'tools/native.mjs'
+      - 'tools/view.mjs'
       - 'web/app.mjs'
       - 'web/style.css'
       - 'web/core.mjs'

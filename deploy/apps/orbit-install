@@ -178,6 +178,13 @@ def install(app, prefix, root, tmp, arch, machine):
             shortcut.write_text(f'[Desktop Entry]\nType=Application\nName={TITLES[app]}\n'
                                 f'Exec="{path}" %F\nTerminal=false\nCategories=Development;IDE;\n')
             shortcut.replace(desktop)
+        elif Path("/etc/orbitos-demo").exists():
+            # Keep direct codex/claude invocations in the same temporary home as Assist.
+            wrapper = target / "session"
+            command = ["/usr/local/bin/orbit-assist", "--session-client", app, str(target / entry)]
+            wrapper.write_text("#!/bin/sh\nexec " + shlex.join(command) + ' "$@"\n')
+            wrapper.chmod(0o700)
+            entry = Path("session")
         link.symlink_to(target / entry)
     except BaseException:
         shutil.rmtree(target)

@@ -1,4 +1,4 @@
-import {useRef,useEffect,useState,useLayoutEffect} from 'react'
+import {useRef,useEffect,useState,useLayoutEffect,useSyncExternalStore} from 'react'
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {boot} from '../web/linux/guest.js'
@@ -92,9 +92,20 @@ function flash(text:string){
 function action(name:string,args:Record<string,unknown>={}){
   return run(name,args).catch(e=>{flash(e.message);return undefined})
 }
+// Opening a dialog should only render the dialog. Welcome is the exception
+// because it also changes which setup controls appear in the workspace.
+const panelListeners=new Set<()=>void>()
+function subscribePanel(listener:()=>void){
+  panelListeners.add(listener)
+  return ()=>{panelListeners.delete(listener)}
+}
 function popup(m?:Modal){
-  if(native&&modal?.kind==='welcome'&&m?.kind!=='welcome')void action('desktop.welcome')
-  modal=m;draw()
+  const wasWelcome=modal?.kind==='welcome'
+  const welcome=m?.kind==='welcome'
+  if(native&&wasWelcome&&!welcome)void action('desktop.welcome')
+  modal=m
+  if(wasWelcome!==welcome)draw()
+  else flushSync(()=>panelListeners.forEach(listener=>listener()))
 }
 function go(next:Route,push=true){
   if(push&&JSON.stringify(route)!==JSON.stringify(next)){
@@ -498,10 +509,14 @@ function Terminal(){
     </form>
   </div>
 }
+function Dialogs(){
+  const spec=useSyncExternalStore(subscribePanel,()=>modal)
+  return spec?<Panel key={JSON.stringify(spec)} spec={spec}/>:null
+}
 function Panel({spec}:{spec:Modal}){
   const ref=useRef<HTMLDialogElement>(null)
   useLayoutEffect(()=>{ref.current!.showModal()},[])
-  return <dialog id="panel" ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
+  return <dialog id="panel" data-kind={spec.kind} ref={ref} onCancel={close} onClick={e=>{if(e.target===ref.current)close()}}>
     {spec.kind==='welcome'?<Welcome run={run} demo={platform.demo} initial={spec.tour} hasNotes={get('survey')?.type==='document'} onClose={close}/>:spec.kind==='palette'?<Palette current={selected()} objects={list()} commands={system.commands} initial={spec.initial} run={run} close={close}/>:
       <Editor mode={spec.kind} item={get(spec.id)} objects={list()} revision={system.state.revision} defaultType={spec.type} run={run} close={close}/>}
   </dialog>
@@ -522,7 +537,7 @@ function Desktop(){
       </section>
     </main>
     <Launcher/>
-    {modal&&<Panel key={JSON.stringify(modal)} spec={modal}/>}
+    <Dialogs/>
     {toast&&<div id="notice" role="status">{toast}</div>}
   </>
 }
@@ -530,6 +545,7 @@ window.addEventListener('keydown',e=>{
   if(modal?.kind==='welcome')return
   if(e.key==='F3'||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')){
     e.preventDefault()
+    if(e.repeat)return
     if(!modal)palette()
     else if(modal.kind==='palette')close()
   }

@@ -18,14 +18,13 @@ a{color:#4941a1;text-underline-offset:3px}
 .boot-links a{padding:11px 9px;text-decoration:none;color:white;text-shadow:0 1px 5px #0009;border-radius:7px}
 .boot-links a:hover,.boot-links a:focus-visible{background:#17162c63;outline-color:white}
 #update{margin:18px auto 0;max-width:405px;padding:14px 18px 17px;border-radius:12px;background:#151432d9;color:white}
-#update p,#switch-hint{font-size:14px;margin:0 0 10px}
-#switch-hint{color:var(--soft);text-align:center}
-#switch-desktop{background:#f2efff;color:#4535a6}
+#update p{font-size:14px;margin:0 0 10px}
+#saved-disks{justify-content:center}
+#saved-disks button{background:#f2efff;color:#4535a6}
 .splash{grid-column:1/-1;justify-self:center;width:min(1210px,100%);min-width:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(34px,6vw,108px);padding:48px 0}
 .opening{min-width:0}
 h1{font-size:clamp(40px,4.55vw,69px);font-weight:680;letter-spacing:-.023em;line-height:1.045;margin:0}
 #intro{font-size:clamp(17px,1.35vw,20px);line-height:1.55;max-width:45ch;margin:22px 0 0;text-wrap:pretty;color:#f2efff}
-#upgrade-note{font-size:14px;margin:16px 0 0;color:#f4eeff;max-width:52ch}
 #configure.idle .splash{width:min(510px,100%);display:block;text-align:center}
 .idle h1,.idle .progress-foot{display:none}
 .idle .progress-heading{justify-content:center}
@@ -131,13 +130,6 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #desktop-full svg{width:min(55%,23px);height:min(60%,23px)}
 #desktop-full:hover,#desktop-full:focus-visible{background:#51478c;outline-offset:-3px;outline-color:white}
 #desktop-full[aria-pressed="true"] .enter,#desktop-full[aria-pressed="false"] .leave{display:none}
-#desktop-full.legacy{right:50%;transform:translateX(50%);border-radius:0 0 7px 7px;background:#211e42eb}
-#quick-setup{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;background:#363462;min-height:var(--bar);padding:4px 13px;border:0;border-radius:0 0 8px 8px;font-size:clamp(12px,1vw,16px)}
-#quick-setup[data-link=connected] svg:first-child{color:#85ecb9}
-#quick-setup:hover{background:#51478c}
-#quick-setup:has(+.legacy){transform:translateX(calc(-100% + var(--slot)/2));border-bottom-right-radius:0}
-#quick-setup:not([hidden])+.legacy{right:auto;left:50%;transform:translateX(50%);border-bottom-left-radius:0}
-.compact #quick-setup:not(:has(+.legacy)) span{display:none}
 .quality{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px;font-weight:560}
 .quality select{font-size:14px;padding:8px}
 #power{width:min(410px,94vw);max-height:calc(100dvh - 28px);overflow:auto;border:0;border-radius:16px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 14px 50px #0003}
@@ -168,7 +160,6 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
   #activity{margin-top:20px;padding:16px}
   #milestones ol,.progress-foot,#reveal{font-size:13px}
   .progress-foot{flex-wrap:wrap}
-  #quick-setup span{display:none}
 }
 @media(max-width:540px){
   body{background-image:linear-gradient(#1013348f,#11173588),url(./fjord.svg)}

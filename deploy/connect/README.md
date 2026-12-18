@@ -11,7 +11,7 @@ Pass `--no-open` to print the local link without opening a browser. Both process
 
 ## Share project folders
 
-On macOS or Linux with Python 3.9 or newer, start a new OrbitOS disk in a trusted Chrome profile. Run this from the parent of two separate folders.
+On macOS or Linux with Python 3.9 or newer, shut down OrbitOS first. Run this from the parent of two separate folders.
 
 ```sh
 npx orbitos-connect --mount reference=./docs --mount-rw project=./src
@@ -25,7 +25,7 @@ Hidden names, common credential filenames, links, special files and nested files
 
 Run `orbit mounts.list` for the current grants or `orbit mounts.open '{"name":"project"}'` to open a folder in Thunar. The mount list contains Linux paths only.
 
-Older disks cannot load the new driver. Open the private link in a fresh Chrome profile to keep an existing disk intact. A new profile needs a fresh download.
+The browser desktop updates automatically on the next boot. Use the same Chrome profile to keep working on your existing disk.
 
 ## What it shares
 
@@ -33,4 +33,4 @@ The helper listens on a random port on IPv4 loopback. A direct visit redirects t
 
 Linux can make connections through this computer's internet address to public IPv4 addresses on TCP ports 80 and 443. The helper forwards DNS queries to 1.1.1.1 on UDP port 53. It rejects private and special-use destinations and directly attached IPv4 networks. It does not install a certificate or decrypt HTTPS. It provides no inbound ports or general VPN. Use a trusted desktop and disk. Only connect on a network where this use is allowed.
 
-Keep personal credentials out of the Pages demo. Other projects on the same Pages origin share browser storage. The updated demo offers user-local installs. Provider account launch controls stay disabled. See [the browser guide](https://github.com/andeplane/orbitos/blob/main/BROWSER.md).
+Connecting the network requires no AI account. For optional [Codex or Claude Code setup](https://andeplane.github.io/orbitos/docs/browser/#agent), choose **System → Agent**. Sign in only if you trust the site. Other projects on the same Pages origin share browser storage. Stopping the helper disconnects the network and leaves the local login in place. Sign out in the client or shut down Linux to end the Pages session. Use an isolated VM for sensitive work.

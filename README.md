@@ -6,9 +6,9 @@ OrbitOS boots Debian 13 with Xfce and a React desktop. People and agents work on
 
 ## Try the browser demo
 
-Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens **Welcome** on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. No cloud computer runs your session. The guest signs in locally as the unprivileged demo user. Keep secrets out of the public demo.
+Open the demo in a regular desktop Chrome profile. OrbitOS boots automatically and opens **Welcome** on the first visit. The download includes Firefox, Geany, Xfce, Node and a native terminal. A WebAssembly virtual machine executes the Linux kernel in the tab. Linux signs you in as an unprivileged user. You can explore the desktop offline without an AI account.
 
-Allow 6 GiB of available site storage. The first download is about 680 MiB. A saved machine reopens from this browser profile. Shut it down before leaving. After shutdown, choose **Options** to export a backup. Software emulation takes time, especially when Firefox starts inside Debian.
+Allow 6 GiB of available site storage. The first download is about 680 MiB. Return in the same Chrome profile to reopen your disk. [OrbitOS updates automatically](https://andeplane.github.io/orbitos/docs/browser/#update) on the next boot and keeps your work. Shut down before leaving. Choose **Options → Export backup** after shutdown. Software emulation takes time, especially when Firefox starts inside Debian.
 
 During startup, switch a chart to a table, change a note used in two documents or run a two-step task. These examples use temporary sample data. Click the full-screen icon on the boot screen or the right side of the desktop bar to hide the browser controls. After startup the desktop fills the tab. Press **Ctrl+Alt+M** (Control+Option+M on Mac) or tap with three fingers for power and display options.
 
@@ -16,12 +16,12 @@ During startup, switch a chart to a table, change a note used in two documents o
 
 1. Choose an hour in the sample aurora readings.
 2. At **Connect OrbitOS**, [connect Linux to the web](#start-with-internet) or choose **Skip for now**.
-3. At **Connect an agent**, choose **Codex** or **Claude Code** for **Assist**. The public demo saves your choice on its own disk. For sign-in, press **Ctrl+Alt+M** (**Control+Option+M** on Mac) and choose **Set up a private agent**. Choose your client again on the private desktop.
+3. At **Connect an agent**, choose **Codex** or **Claude Code**, or select **Continue** to skip. Once online, choose **Open Codex** or **Open Claude Code**, confirm installation in Terminal if prompted and [sign in with ChatGPT or Claude](APPS.md#connect-an-agent-in-the-browser) in Firefox inside Linux.
 4. **Try ChatGPT** suggests a question for that hour. When Linux is online, **Open ChatGPT** opens a private Firefox window inside the guest. OrbitOS sends no question or workspace content. Choose **Open field notes** to see the sample even offline.
 
-For your own account, press **Ctrl+Alt+M → Open ChatGPT in this browser** on Pages. This uses your regular browser outside Linux, regardless of the guest’s connection or disk version. ChatGPT controls availability and sign-in.
+**Only sign in if you trust this site.** Other projects on the same GitHub Pages origin share browser storage. The demo remembers your agent choice and files. Its built-in agent login lasts until Linux shuts down or restarts. Use an [isolated VM](FULL-OS.md) for sensitive work.
 
-Use **Skip all** to go straight to the workspace. Choose **Welcome** to replay the tour or **Assist** on Pages to jump to **Connect an agent**. If the agent step is missing, [try the updated desktop](https://andeplane.github.io/orbitos/docs/browser/#update) and keep your existing disk.
+Use **Skip all** to go straight to the workspace. Choose **Welcome** to replay the tour or **Assist** on Pages to jump to **Connect an agent**. **Ctrl+Alt+M → Open ChatGPT in this browser** opens ChatGPT outside Linux even when the guest is offline. Web chat and agent sign-in are separate.
 
 ## Make it yours
 
@@ -35,7 +35,7 @@ Choose **Personalize** on the first or last tour step.
 
 Open **Welcome → Personalize** again to change the setup. Repeating your answers reopens the same document. Changing company, role or goal starts a separate workspace document and preserves the previous one.
 
-Open **System → Agent** to change your choice or [sign in on a private desktop](APPS.md#connect-an-agent-on-a-private-desktop). **Assist** opens your preferred client there. Before you set a preference, OrbitOS uses your profile if it lists exactly one supported provider. **Forget choice** clears the preference and leaves the client signed in.
+Open **System → Agent** to change your choice or **Check sign-in**. Before you set a preference, OrbitOS uses your profile if it lists exactly one supported provider. **Forget choice** clears the preference and leaves the client signed in.
 
 Run `orbit desktop.platform` to inspect your local preferences and `orbit system.describe '{"name":"desktop.personalize"}'` to see how to create the same workspace from an agent.
 
@@ -49,7 +49,7 @@ npx orbitos-connect
 
 Allow local network access if Chrome asks. Use the same browser profile. If a desktop is already running, the new tab connects it and tells you when to switch back. Leave the command running. **Ctrl+C** disconnects it. No server account or separate Linux installation is needed. See [what gets shared](deploy/connect/README.md).
 
-Wait for **Network enabled** in the tour. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline · Complete setup** for help. **Share folders** beside it opens the folder setup and lists any active mounts. Older browser disks have a setup shortcut at the top center. In **Personalize**, the connection unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. For an older disk, shut down first, open [desktop options](https://andeplane.github.io/orbitos/#settings) and select **Try updated desktop**. It uses a separate disk. You can switch back after shutdown. Use **Ctrl+Alt+M** to check the connector or copy the command on any disk.
+Wait for **Network enabled** in the tour. The green **Connected to internet** check in the desktop bar means Linux reached Debian over HTTPS. Choose **Offline · Complete setup** for help. **Share folders** beside it opens the folder setup and lists any active mounts. In **Personalize**, the connection unlocks individual installs and **Install all** for missing suggestions. Check progress under **System → Linux applications**. Use **Ctrl+Alt+M** to check the connector or copy the command.
 
 The [npm package](https://www.npmjs.com/package/orbitos-connect) is also available as a [Pages archive](https://andeplane.github.io/orbitos/connect.tgz).
 
@@ -61,7 +61,7 @@ Shut down OrbitOS before changing folder access. From your Mac or Linux terminal
 npx orbitos-connect --mount reference=./docs --mount-rw project=./src
 ```
 
-Choose **My Computer** in the sidebar or visit `/mnt/host` in Linux. The `reference` folder is read-only. Changes to `project` affect your computer directly, including deletions. Share only non-sensitive folders with trusted apps and agents. A fresh Chrome profile lets you use the new driver without touching an older disk.
+Choose **My Computer** in the sidebar or visit `/mnt/host` in Linux. The `reference` folder is read-only. Changes to `project` affect your computer directly, including deletions. Share only non-sensitive folders with trusted apps and agents.
 
 Agents can discover the grants with `orbit mounts.list` and open one with `orbit mounts.open '{"name":"project"}'`. See [folder permissions and limitations](deploy/connect/README.md#share-project-folders).
 
@@ -69,7 +69,7 @@ Agents can discover the grants with `orbit mounts.list` and open one with `orbit
 
 For a separate VM with your own user account, check out this repository and start **Start OrbitOS.command** on macOS or run `python3 -B deploy/launch.py` on Linux. Use a dedicated browser profile. The helper serves your disk and restricts the internet relay to your local launcher. Choose your own password for the guest user `orbit`. You can then install the optional coding tools. See the prerequisites below. Use the [full VM](FULL-OS.md) or [Docker](DESKTOP-CONTAINER.md) for sessions that keep running when you close your browser.
 
-For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. The Pages demo permits user-local installs. Launching Codex and Claude from the demo UI stays disabled. Keep personal accounts out of the shared Pages origin.
+For an external login, press **Ctrl+Alt+M** and choose **Sign in → Open Serial** in the local launcher. Follow the [browser sign-in guide](APPS.md#sign-in-through-your-regular-browser). GitHub Pages and localhost have separate disks. On a [private desktop](APPS.md#connect-an-agent-on-a-private-desktop), clients can keep their login across reboots.
 
 ## Choose where Linux runs
 
@@ -166,6 +166,6 @@ Run `npm ci` and `npm run build` with Node.js 22 or newer to rebuild the desktop
 
 ## Publish a browser build
 
-The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main and manual dispatch from main. Pages accepts the main branch. The deployment fails if the release disk is missing or its digest has changed. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The Pages build also prepares the full-screen workspace layer for fresh installations. Existing disks stay intact.
+The [Pages workflow](.github/workflows/pages.yml) runs on launcher changes to main and manual dispatch from main. Pages accepts the main branch. The deployment fails if the release disk is missing or its digest has changed. [Verification](.github/workflows/verify.yml) runs the TypeScript build, Linux desktop and object tests, browser launcher checks and synthetic sign-in tests before deployment. The Pages build prepares a workspace layer for fresh installations. On the next boot, existing OrbitOS disks get the current desktop files in place.
 
-The [image builder](deploy/pages-image/README.md) provides a separate release step for desktop changes. Version 0.1.0 is pinned to the release and SHA-256 in `deploy/pages`. A hosted image update requires a new verified disk and matching sources, then updating the pinned version and digest. A running tab keeps its own writable overlay. Export a backup before clearing site data or testing an upgrade.
+The [image builder](deploy/pages-image/README.md) provides a separate release step for changes to the base Linux image. Version 0.1.0 is pinned to the release and SHA-256 in `deploy/pages`. A hosted image update requires a new verified disk and matching sources, then updating the pinned version and digest. A running tab keeps its own writable overlay. Export a backup before clearing site data or testing an upgrade.

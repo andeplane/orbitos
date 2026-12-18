@@ -132,9 +132,9 @@
 .welcome-app button:not(:disabled):hover { background: #e1ddfc; }
 .welcome-app button:disabled { opacity: 1; color: #65677c; background: #f5f5f8; }
 .welcome .welcome-feedback { margin-top: 10px; font-size: 13px; }
-.agent-setup { margin-bottom: 16px; }
+.agent-setup { container: agent-setup / inline-size; margin-bottom: 16px; }
 .agent-setup p { font-size: 14px; line-height: 1.45; margin: 8px 0; }
-.agent-setup .welcome-hint, .agent-setup .tour-host { font-size: 13px; color: #55566c; }
+.agent-setup .welcome-hint { font-size: 13px; color: #55566c; }
 .agent-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 9px; margin: 14px 0 10px; }
 .agent-choices button[aria-pressed=true] { background: #f1eeff; border-color: var(--accent); }
 .agent-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
@@ -142,6 +142,13 @@
 .agent-actions strong.verified { color: #137456; }
 .agent-actions button { min-height: 34px; }
 .agent-actions button:not(.primary) { color: var(--accent); }
+@container agent-setup (max-width: 505px) {
+  .agent-actions strong { flex-basis: 100%; }
+}
+@container agent-setup (max-width: 385px) {
+  .agent-actions .primary { width: 100%; }
+  .agent-actions { justify-content: space-between; }
+}
 .agent-choices button {
   width: 100%;
   padding: 11px;

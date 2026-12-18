@@ -43,14 +43,13 @@
               <button id="reveal" hidden>Show Linux now</button>
             </div>
           </div>
-          <p id="upgrade-note" hidden>Desktop update available. Choose “Try updated desktop” after shutdown.</p>
         </div>
         <section id="preview" aria-label="Interactive preview with sample data" hidden></section>
         <div id="idle" hidden>
           <button id="start">Start OrbitOS</button>
           <section id="update" hidden>
-            <p id="update-info"></p>
-            <button id="switch-desktop" aria-describedby="update-info">Try updated desktop</button>
+            <p id="update-info">Other saved disks open with the latest OrbitOS. Each keeps its own files.</p>
+            <div id="saved-disks" class="controls"></div>
           </section>
           <details id="storage">
             <summary>Options</summary>
@@ -73,11 +72,6 @@
       <div id="viewport">
         <canvas id="screen" tabindex="0" aria-label="OrbitOS desktop" aria-keyshortcuts="Control+Alt+M"></canvas>
       </div>
-      <button id="quick-setup" aria-haspopup="dialog" aria-controls="power" aria-label="Complete setup · Internet and shared folders" hidden>
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8q10-9 20 0M6 12q6-6 12 0M9 16q3-3 6 0M12 20h.1"/></svg>
-        <span>Complete setup</span>
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8Z"/></svg>
-      </button>
       <button id="desktop-full" aria-label="Full screen" title="Full screen" hidden>
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path class="enter" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>
@@ -102,12 +96,10 @@
               <span role="status" class="copy-result"></span>
               <p>Use Node.js 22+ and Python 3.9+. Open the new link in this profile. Look in <strong>/mnt/host</strong>. Only share folders you trust apps and agents to read.</p>
             </div>
-            <p id="mount-upgrade" hidden>This saved disk needs the folder driver. Shut down and choose an updated desktop. Your original disk stays here.</p>
           </details>
           <a id="open-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open ChatGPT in this browser <span aria-hidden="true">↗</span></a>
-          <a id="agent-guide" href="./docs/run/#agent" target="_blank" rel="noopener noreferrer">Set up a private agent <span aria-hidden="true">↗</span></a>
+          <a id="agent-guide" href="./docs/agents/" target="_blank" rel="noopener noreferrer">Sign in with ChatGPT or Claude Code <span aria-hidden="true">↗</span></a>
           <button id="full" type="button">Full screen</button>
-          <button id="app-full" type="button" hidden>Toggle app full screen (F11)</button>
           <label class="quality">Display on next boot
             <select id="quality">
               <option value="fast">Faster</option>
@@ -115,7 +107,6 @@
             </select>
           </label>
           <button id="shutdown" type="button">Shut down</button>
-          <p id="switch-hint" hidden>After shutdown, you can switch desktops and keep both disks.</p>
           <button id="stop" type="button">Force power off</button>
           <button autofocus>Cancel</button>
         </form>

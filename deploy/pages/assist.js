@@ -21,11 +21,11 @@ export function setupAssistant({ canvas, onType, onError, screenshot }) {
       </div>
       <p>Open a Linux terminal and click its prompt. Choose a command below or write your own.</p>
       <div class="assist-commands" role="group" aria-label="Fill in a command">
-        <button type="button" data-command="codex">codex</button>
-        <button type="button" data-command="claude">claude</button>
+        <button type="button" data-command="orbit-assist codex">codex</button>
+        <button type="button" data-command="orbit-assist claude">claude</button>
         <button type="button" data-command="orbit system.describe">orbit system.describe</button>
       </div>
-      <p class="assist-hint">Codex and Claude need working installations and a connection to their services. The public demo keeps AI sign-in disabled even with web access.</p>
+      <p class="assist-hint">Connect to the internet, then sign in with ChatGPT for Codex or your Claude account for Claude Code. Sign-in lasts until Linux shuts down.</p>
       <div class="assist-line">
         <label for="assist-text">Terminal input</label>
         <button id="assist-clear" type="button">Clear</button>

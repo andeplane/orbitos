@@ -161,6 +161,9 @@ button.primary:hover:not(:disabled){background:#4832b3}
 .browser-vm #window{background:#f6f5fffa;backdrop-filter:none}
 .browser-vm #dock{background:#403c60dc;backdrop-filter:none}
 .browser-vm #panel::backdrop{background:#19173166;backdrop-filter:none}
+/* Keep F3 damage local to the palette instead of dimming every VM pixel. */
+.browser-vm #panel[data-kind=palette]::backdrop{background:transparent}
+.browser-vm #panel[data-kind=palette]{border-color:var(--accent);box-shadow:0 4px 0 #30275a30,0 0 0 3px #54439b38}
 .browser-vm button,.browser-vm #dock .tile{transition:none}
 .browser-vm .tile .symbol{filter:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

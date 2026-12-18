@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Start an interactive coding assistant in this user's Orbit workspace."""
 import argparse
 import json
@@ -7,8 +7,73 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+from urllib.parse import urlsplit
 
 NAMES = {"codex": "Codex CLI", "claude": "Claude Code"}
+
+
+def session_environment(provider):
+    """Use only private, RAM-backed client state on Pages. Keep the Orbit socket."""
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    if not runtime.is_absolute() or runtime.resolve() != runtime:
+        raise OSError("No private Linux session directory.")
+    dev = runtime.stat().st_dev
+    device = f"{os.major(dev)}:{os.minor(dev)}"
+    mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+    if not any(line.split()[2] == device and " - tmpfs " in line for line in mounts):
+        raise OSError("Agent sign-in needs temporary storage in memory.")
+
+    os.umask(0o077)
+    home = runtime / ("orbit-" + provider)
+    for folder in (runtime, home, home / "bin", home / "tmp", home / ".codex", home / ".claude"):
+        folder.mkdir(mode=0o700, exist_ok=True)
+        info = folder.lstat()
+        if (folder.is_symlink() or not folder.is_dir() or info.st_dev != dev
+                or info.st_uid != os.getuid() or info.st_mode & 0o077):
+            raise OSError("Agent sign-in requires a private session directory.")
+
+    # Both BROWSER and clients using xdg-open must avoid the persistent browser.
+    opener = home / "bin/xdg-open"
+    try:
+        opener.symlink_to(Path(__file__).resolve())
+    except FileExistsError:
+        if opener.resolve() != Path(__file__).resolve():
+            raise OSError("Unexpected session browser launcher.")
+    if provider == "codex":
+        try:
+            with (home / ".codex/config.toml").open("x") as config:
+                config.write('cli_auth_credentials_store = "file"\n')
+        except FileExistsError:
+            pass
+    os.environ.setdefault("XAUTHORITY", str(Path.home() / ".Xauthority"))
+    os.environ.update(HOME=str(home), TMPDIR=str(home / "tmp"),
+                      XDG_CONFIG_HOME=str(home / ".config"), XDG_CACHE_HOME=str(home / ".cache"),
+                      XDG_DATA_HOME=str(home / ".local/share"), XDG_STATE_HOME=str(home / ".local/state"),
+                      CODEX_HOME=str(home / ".codex"), CLAUDE_CONFIG_DIR=str(home / ".claude"),
+                      # Don't hand logins to a persistent desktop keyring over D-Bus.
+                      DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(home / "no-bus"),
+                      MOZ_CRASHREPORTER_DISABLE="1",
+                      BROWSER=str(opener), PATH=str(opener.parent) + os.pathsep + os.environ["PATH"])
+    for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "ANTHROPIC_API_KEY",
+                "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
+        os.environ.pop(key, None)
+
+
+def open_browser(url):
+    # Keep OAuth and its localhost callback in the same guest. Never pass the
+    # URL through a shell, desktop command, log, or the paired workspace profile.
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        raise SystemExit(2)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+            or any(c.isspace() for c in url)):
+        raise SystemExit(2)
+    profile = tempfile.mkdtemp(prefix="firefox-", dir=Path.home())
+    subprocess.Popen(["/usr/bin/firefox-esr", "--no-remote", "--profile", profile,
+                      "--private-window", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def preferred_agent():
@@ -36,15 +101,32 @@ def preferred_agent():
 
 
 def main():
+    if os.geteuid() == 0:
+        raise SystemExit("Run Orbit Assist as your normal desktop user.")
+    if Path(sys.argv[0]).name == "xdg-open":
+        if len(sys.argv) != 2 or Path(sys.argv[0]) != Path.home() / "bin/xdg-open":
+            raise SystemExit(2)
+        return open_browser(sys.argv[1])
+    # The Pages installer also wraps direct terminal invocations, including
+    # noninteractive subcommands. Forward arguments without parsing their contents.
+    if sys.argv[1:2] == ["--session-client"]:
+        if len(sys.argv) < 4 or sys.argv[2] not in NAMES:
+            raise SystemExit(2)
+        session_environment(sys.argv[2])
+        os.execv(sys.argv[3], sys.argv[3:])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("provider", nargs="?", choices=NAMES, help="Omit to use your preferred agent or choose in the terminal")
     parser.add_argument("--window", action="store_true", help="Always open a new Xfce terminal")
     parser.add_argument("--terminal", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--session-status", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if os.geteuid() == 0:
-        raise SystemExit("Run Orbit Assist as your normal desktop user.")
     os.environ["PATH"] = str(Path.home() / ".local/bin") + os.pathsep + os.environ["PATH"]
     provider = args.provider
+    if args.session_status:
+        if not provider:
+            raise SystemExit(2)
+        session_environment(provider)
+        os.execlp(provider, provider, "login" if provider == "codex" else "auth", "status")
     if args.window or not sys.stdin.isatty():
         if args.terminal:
             raise SystemExit("An interactive terminal is required.")
@@ -53,12 +135,6 @@ def main():
         if provider:
             argv.append(provider)
         os.execvp(argv[0], argv)
-
-    if Path("/etc/orbitos-demo").exists():
-        print("Use a private OrbitOS VM to launch or sign in to coding assistants.")
-        print("The public demo can install tools from System when connected.")
-        input("Press Enter to close.")
-        return
 
     provider = provider or preferred_agent()
     project = Path.home() / "Orbit"
@@ -77,10 +153,13 @@ def main():
         if provider not in NAMES:
             return
     if not shutil.which(provider):
-        print(f"\n{NAMES[provider]} is missing. Installation uses npm and requires internet access.")
+        print(f"\n{NAMES[provider]} is missing. Installation requires internet access.")
         if input("Install for this account and start now? [y/N] ").strip().lower() not in ("y", "yes"):
             return
         subprocess.run(["orbit-install", provider], check=True)
+    if Path("/etc/orbitos-demo").exists():
+        session_environment(provider)
+        print("Sign in inside Linux. Your sign-in lasts until shutdown.")
     print(f"Starting {NAMES[provider]}. Review its access prompts before continuing.", flush=True)
     os.execlp(provider, provider)
 
@@ -94,4 +173,5 @@ if __name__ == "__main__":
         print(f"Orbit Assist could not start. {err}", file=sys.stderr)
         if sys.stdin.isatty():
             input("Press Enter to close.")
-        sys.exit(1)
+        # Exit 1 is reserved for the provider reporting that it is signed out.
+        sys.exit(2)

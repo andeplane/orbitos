@@ -163,7 +163,6 @@ register('desktop.personalize','Set local preferences and open a linked workspac
 const installers=['codex','claude','vscode','cursor']
 const localInstaller=fileURLToPath(new URL('../deploy/apps/orbit-install',import.meta.url))
 const installer=existsSync(localInstaller)?localInstaller:'/usr/local/bin/orbit-install'
-const canLaunch=app=>!demo||!['codex','claude'].includes(app)
 const installation={running:false,items:[]}
 const installStatus=()=>structuredClone(installation)
 async function installQueue(){
@@ -223,8 +222,10 @@ function loginState(program,provider){
   // Status output can contain account details. Inspect only the exit code,
   // outside the user's project and without an interactive terminal.
   return new Promise(resolve=>{
-    const args=provider==='codex'?['login','status']:['auth','status']
-    const proc=spawn(program,args,{cwd:'/',stdio:'ignore',timeout:6000,killSignal:'SIGKILL'})
+    const args=demo?['--session-status',provider]:
+      provider==='codex'?['login','status']:['auth','status']
+    const proc=spawn(demo?'orbit-assist':program,args,
+      {cwd:'/',stdio:'ignore',timeout:demo?30000:6000,killSignal:'SIGKILL'})
     proc.once('error',()=>resolve('unknown'))
     proc.once('close',code=>resolve(code===0?'signed-in':code===1?'signed-out':'unknown'))
   })
@@ -234,14 +235,12 @@ register('desktop.agentStatus','Check the preferred assistant and its local CLI 
     const provider=selectedAgent()
     const program=provider&&executable(provider)
     const result={provider,demo,installed:!!program}
-    if(demo)return {...result,state:'private-only'}
     if(!provider)return {...result,state:'unconfigured'}
     if(!program)return {...result,state:'missing'}
     return {...result,state:await loginState(program,provider)}
   },false)
 register('desktop.assist','Start an interactive coding assistant in Xfce Terminal.',
   agentSchema,[],({provider})=>{
-    if(demo) throw Error('Coding assistants are disabled in this demo. Use the local launcher or a native VM.')
     provider??=selectedAgent()
     return launch('orbit-assist',provider?['--window',provider]:['--window'])
   })
@@ -258,12 +257,12 @@ register('desktop.screenshot','Save the visible Xfce screen in ~/Orbit/Screensho
 })
 register('desktop.apps','List native Linux applications and available installers.',{},[],()=>
   Object.entries(apps).map(([app,[exe,title]])=>({app,title,installed:installed(exe),
-    installable:installers.includes(app),launchable:canLaunch(app)})),false)
+    installable:installers.includes(app),launchable:true})),false)
 register('desktop.launch','Launch a native Linux application.',appSchema,['app'],({app})=>{
   const [exe,title]=apps[app]
-  if(!canLaunch(app))throw Error('Use a private VM to launch and sign in to coding assistants.')
   if(!installed(exe))throw Error('Install '+title+' first')
-  if(['codex','claude'].includes(app))return launch('xfce4-terminal',['--execute',exe])
+  if(providers.includes(app))return demo?run('desktop.assist',{provider:app}):
+    launch('xfce4-terminal',['--execute',exe])
   return launch(exe,['files','vscode','cursor'].includes(app)?[project]:[])
 })
 // The Pages kiosk has its own --no-remote profile. Let Firefox open a private

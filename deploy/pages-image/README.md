@@ -16,7 +16,9 @@ Inspect the QEMU screenshots under `proof-demo`. Boot directly from the disk wit
 
 ## Browser workspace
 
-Pages uses the pinned v0.1.0 base with a small writable QCOW2 layer for **new installations only**. Its first OrbitOS window runs in a dedicated Firefox kiosk profile. After the paired view connects, a systemd service running as the desktop user emits the fixed string `ORBIT_DESKTOP_READY_V1` on the serial console. This lets the tab show the desktop as soon as it opens. The ordinary browser, Geany, terminal, accounts and network settings remain independent.
+Pages uses the pinned v0.1.0 base with a small writable QCOW2 layer for new installations. Saved and restored OrbitOS disks receive current OrbitOS system files in place on the next boot, preserving the user’s workspace. A browser profile can contain several existing disks, each with its own files. See [updates and backups](https://andeplane.github.io/orbitos/docs/browser/#update).
+
+The first OrbitOS window runs in a dedicated Firefox kiosk profile. After the paired view connects, a systemd service running as the desktop user emits the fixed string `ORBIT_DESKTOP_READY_V1` on the serial console. This lets the tab show the desktop as soon as it opens. The ordinary browser, Geany, terminal, accounts and network settings remain independent.
 
 The Pages build runs the following on Linux with Python 3, gzip, qemu-utils, fdisk and e2fsprogs. Use a sparse-file capable temporary filesystem with at least 8 GiB free.
 
@@ -24,7 +26,7 @@ The Pages build runs the following on Linux with Python 3, gzip, qemu-utils, fdi
 bash deploy/pages-image/workspace.sh --overlay OrbitOS.qcow2.gz workspace.qcow2.gz
 ```
 
-The builder verifies both base hashes, reads back all eight files, both service links and the shared folder shortcut, checks ext4 and compares the resulting disk to the expected sectors. It includes the current native service and the matching `web/app.mjs` and `web/style.css` from the desktop build. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
+The builder verifies both base hashes, reads back the installed files, service links and shared folder shortcut, checks ext4 and compares the resulting disk to the expected sectors. It includes the current native service and the matching `web/app.mjs` and `web/style.css` from the desktop build. The overlay refers to the original uncompressed base by the Tidemark backing name `image-0`. The Pages build uses Node.js to check that the SDK opens this layer before and after a backup round trip, using the real QCOW2 headers in a simulated file store.
 
 For a disposable QEMU check, decompress the release as `image-0` and the layer as `disk.qcow2` in a fresh directory. Run `python3 deploy/pages-image/workspace-test.py /path/to/disk.qcow2 /path/to/new-captures` from the repository with qemu-system-x86 installed.
 

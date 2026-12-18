@@ -4,8 +4,8 @@ import {useNetwork,useConnectorCheck} from './Network'
 import type {Run} from './types'
 
 const catalog = {
-  codex:  {name:'Codex CLI',   icon:'terminal', detail:'OpenAI agent in the terminal'},
-  claude: {name:'Claude Code', icon:'terminal', detail:'Anthropic agent in the terminal'},
+  codex:  {name:'Codex CLI',   icon:'terminal', detail:'Sign in with ChatGPT'},
+  claude: {name:'Claude Code', icon:'terminal', detail:'Sign in with Claude'},
   vscode: {name:'VS Code',     icon:'code',     detail:'Code editor with extensions'},
   cursor: {name:'Cursor',      icon:'code',     detail:'Editor with built-in AI tools'},
   geany:  {name:'Geany',       icon:'edit',     detail:'Lightweight editor for offline work'}
@@ -130,9 +130,11 @@ export function Apps({run,demo,recommended}:Props) {
     // One app can finish before the rest of the batch. Once the queue ends
     // use the fresh inventory again, even if an app was removed externally.
     const installed=app.installed||(job?.running && item?.status==='installed')
-    const locked=installed&&launchable===false
+    const agent=app.app==='codex'||app.app==='claude'
+    const locked=installed&&(launchable===false||(agent&&blocked))
     const failure=!installed&&item?.status==='failed'
-    const detail=failure?item.error||'Installation failed. Please retry.':locked?'Sign in from a private VM.':info?.detail
+    const detail=failure?item.error||'Installation failed. Please retry.':
+      agent&&blocked?'Connect to use this agent.':locked?'Refresh the list to check availability.':info?.detail
     const label=pending===app.app?'Starting…':locked?'Installed':installed?'Open':
       item?.status==='installing'?'Installing…':item?.status==='queued'?'Queued':failure?'Retry':installable?'Install':'Missing'
     const disabled=!!pending||(installed?locked:busy||blocked||!installable||!job)
@@ -153,7 +155,8 @@ export function Apps({run,demo,recommended}:Props) {
 
   return <section className="app-list" aria-label={recommended?'Suggested tools':'Linux applications'}>
     {!recommended&&<div className="between section"><h2>Linux applications</h2>{retry}</div>}
-    <InstallNetwork demo={demo}/>
+    {/* On the browser desktop, System already shows this above the agent choices. */}
+    {(recommended||!demo)&&<InstallNetwork demo={demo}/>}
     {recommended&&<div className="welcome-summary">
       <h3>Suggested tools</h3>
       {error ? retry : eligible.length>1&&<button type="button" className="install-all"
@@ -172,9 +175,11 @@ export function Apps({run,demo,recommended}:Props) {
     {notice&&<p className="welcome-feedback" role="status">{notice}</p>}
     {error&&<p className="welcome-feedback bad" role="alert">{error}</p>}
     <div className={recommended?'welcome-apps':'rows'}>{visible.map(row)}</div>
-    <p className="welcome-hint">{recommended && (job?.running
+    {recommended&&<p className="welcome-hint">{job?.running
       ? 'You can finish setup while Linux installs the apps. Check progress in System. '
-      : 'Finish saves your choices. You can install apps later in System. ')}
-      {demo?'Use a private VM for AI sign-in.':'Sign in to AI tools through their terminal prompts.'}</p>
+      : 'Finish saves your choices. You can install apps later in System. '}
+      {demo&&recommended.some(id=>id==='codex'||id==='claude')&&'Only sign in if you trust this site. Agent sign-in lasts until Linux shuts down.'}
+    </p>}
+    {!demo&&<p className="welcome-hint">Sign in to AI tools through their terminal prompts.</p>}
   </section>
 }

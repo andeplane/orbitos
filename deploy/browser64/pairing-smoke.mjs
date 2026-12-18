@@ -33,6 +33,12 @@ const server = createServer(async (req, res) => {
     '.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript',
     '.json':'application/json','.svg':'image/svg+xml','.wasm':'application/wasm'
   })[extname(file)] || 'application/octet-stream'}
+  if (file === 'disk.json') {
+    const artifact = {sha256:'a'.repeat(64),bytes:1}
+    return res.writeHead(200,headers).end(JSON.stringify({
+      parts:[artifact],desktop:6,hostfs:1,workspace:artifact,update:artifact
+    }))
+  }
   if (file === sdk) {
     machines++
     return res.writeHead(200, headers).end(`
@@ -67,12 +73,13 @@ try {
   await desktop.goto(base + '#settings')
   await desktop.waitForSelector('#storage[open]',{state:'attached'})
   assert(await desktop.evaluate(() => crossOriginIsolated))
-  // A pre-marker saved disk has no workspace/hostfs fields.
+  // Simulate an up-to-date saved disk.
   await desktop.evaluate(async () => {
     const directory = 'orbit-pages-' + crypto.randomUUID()
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle(directory,{create:true})
     await dir.getFileHandle('base.qcow2',{create:true})
-    localStorage.setItem('orbitos.pages.v1',JSON.stringify({version:1,arch:'amd64',directory,uuid:crypto.randomUUID()}))
+    await dir.getFileHandle('disk.qcow2',{create:true})
+    localStorage.setItem('orbitos.pages.v1',JSON.stringify({version:1,arch:'amd64',directory,uuid:crypto.randomUUID(),desktop:6,release:'a'.repeat(64)}))
   })
   await desktop.goto(base + '?test')
   await desktop.waitForFunction(() => window.guest?.state === 'running' && window.guest?.relay?.state === 'connecting')

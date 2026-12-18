@@ -75,12 +75,12 @@ function Chat({hour,run,demo,go}:Pick<Props,'hour'|'run'|'demo'|'go'>) {
           {opening?'Opening…':'Open ChatGPT'} <Icon name="right" size={15}/>
         </button>
       </div>
-      <p className="welcome-hint">Opens chatgpt.com in a private Firefox window inside OrbitOS.{demo&&' Stay signed out on this shared demo.'}</p>
+      <p className="welcome-hint">Opens chatgpt.com in a private Firefox window inside OrbitOS. ChatGPT on the web is separate from your Codex sign-in.</p>
     </> : <button type="button" className="welcome-solo" onClick={()=>go('network')}>
       Connect to use Firefox in OrbitOS <Icon name="right" size={15}/>
     </button>}
     {feedback&&<p role="status" className="welcome-feedback">{feedback}</p>}
-    {demo&&<p className="tour-host"><strong>Use your own account</strong>
+    {demo&&<p className="tour-host"><strong>Prefer your usual browser?</strong>
       Press <kbd>Ctrl+Alt+M</kbd> (Control+Option+M on Mac) and choose <strong>Open ChatGPT in this browser</strong>. This works even when OrbitOS is offline.</p>}
   </>
 }
@@ -116,7 +116,7 @@ export function Tour({step,go,hour,choose,run,demo,hasNotes,onClose,personalize}
         </button>}
         {first&&<Sky demo={demo} hour={hour} choose={choose}/>}
         {step==='network'&&<>
-          <p>Internet access lets you open ChatGPT in Firefox and install apps. You can explore your notes and run Linux tasks offline.</p>
+          <p>Connect to sign in to Codex or Claude Code, install apps and try ChatGPT in Firefox. You can explore notes and run Linux tasks offline.</p>
           <div className="app-list"><InstallNetwork demo={demo}/></div>
           {demo&&<p className="welcome-hint">{result?.online
             ? 'Press Ctrl+C in Terminal to disconnect. Your desktop stays open.'

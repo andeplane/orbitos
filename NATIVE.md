@@ -111,7 +111,7 @@ orbit desktop.installStatus
 
 To install several apps, run `orbit desktop.installAll '{"apps":"vscode,cursor"}'`. Omit the arguments for all four tools. Each batch runs one installer at a time, skips installed tools and continues if a package fails. Wait until `desktop.installStatus` returns `running: false` and inspect the individual items. Failed items include an error message. The latest batch stays available until another starts or the service restarts. Check the command paths with `orbit-install status`.
 
-In the public demo, connect the guest first. Orbit reports `launchable: false` for Codex and Claude Code there. Keep all account sign-ins in a private VM. See [installing coding tools](APPS.md) for package verification and storage details.
+On Pages, [connect Linux](README.md#start-with-internet) first. `orbit desktop.connectAgent '{"provider":"codex"}'` opens Codex in Terminal and remembers the choice. Use `claude` for Claude Code. Complete sign-in in Firefox inside Linux, then run `orbit desktop.agentStatus` to check the client's local login. The Pages session ends when Linux shuts down. See [installing coding tools](APPS.md#connect-an-agent-in-the-browser) for access and storage details. Use an isolated VM for sensitive work.
 
 ## Script interface
 

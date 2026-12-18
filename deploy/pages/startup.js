@@ -2,10 +2,11 @@
 // Keep the startup UI responsive and the underlying guest inert until handoff.
 const $ = id => document.getElementById(id)
 
-export function beginBoot() {
+export function beginBoot(upgrading) {
   const start = performance.now()
   const steps = Array.from($('milestones').querySelectorAll('li'))
   const names = ['Starting virtual machine', 'Starting Debian Linux', 'Starting desktop', 'Opening OrbitOS']
+  if (upgrading) names[2] = 'Updating OrbitOS'
   let current = -1
   $('milestones').hidden = false
   $('progress').hidden = true
@@ -26,21 +27,17 @@ export function beginBoot() {
   }
   advance(0)
   tick()
-  $('detail').textContent = 'Startup can take a few minutes.'
+  $('detail').textContent = upgrading ? 'Installing the latest desktop. Your files stay on this disk.' : 'Startup can take a few minutes.'
   const timer = setInterval(tick,1000)
   return {advance,stop:()=>clearInterval(timer)}
 }
 
-export function desktopHandoff(guest, boot, hasMarker) {
+export function desktopHandoff(guest, boot, update) {
   const signal = new AbortController()
   const screen = $('screen')
   const machine = $('machine')
   const decoder = new TextDecoder()
-  const sample = document.createElement('canvas')
-  sample.width = 48
-  sample.height = 32
-  const context = sample.getContext('2d', {willReadFrequently:true})
-  let output = '', desktopSince = 0, painted = 0, timer, closed = false, slow = false
+  let output = '', desktopSince = 0, timer, closed = false, slow = false
   const start = performance.now()
 
   function dispose() {
@@ -53,7 +50,7 @@ export function desktopHandoff(guest, boot, hasMarker) {
     $('reveal').hidden = true
   }
   function reveal() {
-    if (closed) return
+    if (closed || update) return
     dispose()
     $('configure').hidden = true
     $('preview').replaceChildren()
@@ -64,45 +61,39 @@ export function desktopHandoff(guest, boot, hasMarker) {
   const off = guest.on('console', bytes => {
     // Only match boot milestones. Never display, retain or forward the console.
     output = (output + decoder.decode(bytes,{stream:true})).slice(-1024).replace(/\x1b\[[\d;]*m/g,'')
+    if (update) {
+      if (output.includes('ORBIT_UPDATE_OK')) {
+        try { update.complete() } catch { return update.fail() }
+        update = null
+        $('reveal').hidden = false
+        boot.advance(3)
+      } else if (/ORBIT_UPDATE_FAILED|ORBIT_DESKTOP_READY_V1|Failed to start lightdm.service/.test(output)) {
+        return update.fail()
+      }
+    }
     if (output.includes('ORBIT_DESKTOP_READY_V1')) return reveal()
     if (/Reached target graphical.target|Started lightdm.service|Started Light Display Manager|Graphical login ready/.test(output)) {
       desktopSince ||= performance.now()
-      boot.advance(3)
-      output = ''
+      if (!update) boot.advance(3)
     } else if (/systemd\[1\]|Reached target .*Basic System|Starting lightdm.service/.test(output)) {
       boot.advance(2)
-      output = ''
     } else if (!desktopSince && output.includes('Linux version ')) {
       boot.advance(1)
-      output = ''
     }
   })
-  // Only sample legacy disks. Firefox's empty startup window can look
-  // similar to the workspace, so prefer the ready signal when available.
-  // Do not strand a user behind the splash if they customized the desktop.
   function check() {
     const now = performance.now()
-    // A loaded host can still be in the kernel after three minutes. Leave
-    // the preview usable and the manual reveal available through a slow boot.
+    if (update) {
+      if (now-start > 900000) update.fail()
+      return
+    }
     if (!slow && !desktopSince && now-start > 120000) {
       slow = true
       $('detail').textContent = 'Still starting. Check the Linux screen for details.'
     }
-    if (now-start > 900000 || (desktopSince && now-desktopSince > (hasMarker ? 600000 : 420000))) return reveal()
-    if (hasMarker || !context || document.hidden || screen.width < 640) return
-    context.drawImage(screen, 0, 0, sample.width, sample.height)
-    const pixels = context.getImageData(0, 0, sample.width, sample.height).data
-    let paper = 0, violet = 0
-    for (let i=0; i<pixels.length; i+=4) {
-      const r = pixels[i], g = pixels[i+1], b = pixels[i+2]
-      if (Math.min(r,g,b)>218) paper++
-      if (b>85 && b>g+20 && b>r+12 && r>30) violet++
-    }
-    painted = paper>100 && violet>48 ? painted+1 : 0
-    if (painted) boot.advance(3)
-    if (painted >= 2) reveal()
+    if (now-start > 900000 || (desktopSince && now-desktopSince > 600000)) reveal()
   }
-  $('reveal').hidden = false
+  $('reveal').hidden = !!update
   $('reveal').addEventListener('click',reveal,{signal:signal.signal})
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !document.fullscreenElement) {
@@ -124,11 +115,6 @@ export function connectorStatus(state) {
     lost: ['Connector disconnected', 'How to fix', 'Restart the connector and follow its link. If needed, shut down and reopen the link.']
   })[state]
   $('network').textContent = label
-  const shortcut = $('quick-setup')
-  const text = state==='connected' ? 'Connector linked' : state==='connecting' ? 'Connecting…' : 'Complete setup'
-  shortcut.querySelector('span').textContent = text
-  shortcut.setAttribute('aria-label',text+' · Internet and shared folders')
-  shortcut.dataset.link = state
   $('network-action').textContent = action
   $('network-tip').textContent = tip
 }
@@ -157,30 +143,17 @@ export function setupConnectorHelp() {
   }
 }
 
-export function setupPower(record) {
+export function setupPower() {
   const abort = new AbortController()
   const options = {capture:true,signal:abort.signal}
   const menu = $('power')
-  // Existing installations use Firefox's normal window. Give these users
-  // access to its F11 key even if the outer browser reserves it.
-  $('app-full').hidden = !!record.workspace
-  // Installed guests keep their own UI. Expose the setup actions on old disks too.
-  $('quick-setup').hidden = record.desktop>=4
-  $('mount-instructions').hidden = !record.hostfs
-  $('mount-upgrade').hidden = !!record.hostfs
-  $('quick-setup').addEventListener('click',()=>toggle(true),options)
-  $('app-full').addEventListener('click', () => {
-    for (const type of ['keydown','keyup'])
-      $('screen').dispatchEvent(new KeyboardEvent(type,{code:'F11',key:'F11',cancelable:true}))
-  },options)
-  function toggle(showNetwork=false) {
+  function toggle() {
     if (menu.open) return menu.close()
     // A previous close event may still be queued when the menu reopens.
-    $('network-help').open = showNetwork
+    $('network-help').open = false
     $('folder-help').open = false
     if (!$('assist-panel')?.hidden) $('assist-close')?.click()
     menu.showModal()
-    if ($('network-help').open) menu.scrollTop=0
   }
   window.addEventListener('keydown', event => {
     if ($('machine').inert || event.isComposing || !event.ctrlKey || !event.altKey ||

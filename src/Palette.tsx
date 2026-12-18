@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import type {KeyboardEvent} from 'react'
 import {Icon} from './Icon'
 import type {Item, Command, Run} from './types'
@@ -21,7 +21,7 @@ type Choice = {
   item?: Item
 }
 
-function results(query: string, objects: Item[], commands: Command[]) {
+function results(query: string, objects: Item[], commands: Command[]): Choice[] {
   const filter = query.trim().toLowerCase()
   const needle = filter.replace(/^[@>]/, '').trim()
   const words = needle.split(/\s+/)
@@ -33,15 +33,18 @@ function results(query: string, objects: Item[], commands: Command[]) {
     const context = (title + ' ' + choice.detail + ' ' + (choice.item?.body ?? '')).toLowerCase()
     return words.every(word => context.includes(word)) ? 1 : 0
   }
-  const ranked = (items: Choice[]) => items.map(choice => ({choice, score:score(choice)}))
-    .filter(row => row.score).sort((a, b) => b.score - a.score)
-  const hits = filter.startsWith('>') ? [] : ranked(objects.map(item => ({
+  const items = filter.startsWith('>') ? [] : objects.map(item => ({
     key:'item.' + item.id, title:item.title, detail:item.type + ' · ' + item.id, icon:item.type, item,
-  })))
-  const actions = filter.startsWith('@') ? [] : ranked(commands.map(command => ({
+  }))
+  const tools = filter.startsWith('@') ? [] : commands.map(command => ({
     key:'command.' + command.name, title:command.name, detail:command.description,
     icon:command.name.startsWith('linux.') ? 'terminal' : 'command', command,
-  })))
+  }))
+  if (!needle) return [...items, ...tools]
+  const ranked = (choices: Choice[]) => choices.map(choice => ({choice, score:score(choice)}))
+    .filter(row => row.score).sort((a, b) => b.score - a.score)
+  const hits = ranked(items)
+  const actions = ranked(tools)
   const ordered = (actions[0]?.score ?? 0) > (hits[0]?.score ?? 0)
     ? [...actions, ...hits] : [...hits, ...actions]
   return ordered.map(row => row.choice)
@@ -162,14 +165,19 @@ function Runner({command, objects, current, run, close, back}: Props & {command:
   </div>
 }
 
+// One screen plus overscan. Keep all matches searchable, but don't build the
+// entire command list and parse every icon before Firefox can paint the input.
+const pageSize = 16
 export function Palette(props: Props) {
   const {objects, commands, run, close, initial} = props
   const [selected, setSelected] = useState(() => commands.find(c => c.name === initial))
   const [query, setQuery] = useState(selected ? '' : initial ?? '')
   const [cursor, setCursor] = useState(0)
+  const [limit, setLimit] = useState(pageSize)
   const [error, setError] = useState('')
-  const rows = results(query, objects, commands)
+  const rows = useMemo(() => results(query, objects, commands), [query, objects, commands])
   const index = Math.min(cursor, rows.length - 1)
+  const end = Math.max(limit, index + 1)
   const active = useRef<HTMLDivElement>(null)
   useEffect(() => {
     active.current?.scrollIntoView({block:'nearest'})
@@ -200,14 +208,19 @@ export function Palette(props: Props) {
         role="combobox" aria-expanded="true" aria-controls="op-matches" aria-autocomplete="list"
         aria-label="Search objects and commands" aria-activedescendant={index < 0 ? undefined : 'op-match-' + index}
         placeholder="Search objects and commands" value={query} onKeyDown={navigate}
-        onChange={e => {setQuery(e.target.value); setCursor(0); setError('')}}/>
+        onChange={e => {setQuery(e.target.value); setCursor(0); setLimit(pageSize); setError('')}}/>
       <button onClick={close} aria-label="Close palette" title="Close (Esc)"><Icon name="close"/></button>
     </div>
-    <div id="op-matches" role="listbox" aria-label="Search results">
-      {rows.map((row, i) => <div key={row.key} role="presentation">
+    <div id="op-matches" role="listbox" aria-label="Search results" onScroll={e => {
+      const list = e.currentTarget
+      if (end < rows.length && list.scrollHeight - list.scrollTop - list.clientHeight < 120)
+        setLimit(end + pageSize)
+    }}>
+      {rows.slice(0, end).map((row, i) => <div key={row.key} role="presentation">
         {(i === 0 || !!rows[i-1].command !== !!row.command) &&
           <div className="op-section" aria-hidden="true">{row.command ? 'Commands' : 'Objects'}</div>}
         <div className="op-match" role="option" id={'op-match-' + i} aria-selected={i === index}
+          aria-setsize={rows.length} aria-posinset={i + 1}
           ref={i === index ? active : undefined} onMouseDown={e => e.preventDefault()} onClick={() => void choose(row)}>
           <Icon name={row.icon}/>
           <div>{row.command ? <code>{row.title}</code> : <strong>{row.title}</strong>}<small>{row.detail}</small></div>

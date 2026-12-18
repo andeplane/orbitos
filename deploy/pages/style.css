@@ -133,8 +133,8 @@ body.running{background:#000;overflow:hidden;overscroll-behavior:none}
 #desktop-full svg{width:min(55%,23px);height:min(60%,23px)}
 #desktop-full:hover,#desktop-full:focus-visible{background:#51478c;outline-offset:-3px;outline-color:white}
 #desktop-full[aria-pressed="true"] .enter,#desktop-full[aria-pressed="false"] .leave{display:none}
-.quality{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px;font-weight:560}
-.quality select{font-size:14px;padding:8px}
+.boot-option{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px;font-weight:560}
+.boot-option select{font-size:14px;padding:8px}
 #power{width:min(410px,94vw);max-height:calc(100dvh - 28px);overflow:auto;border:0;border-radius:16px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 14px 50px #0003}
 #power::backdrop{background:#13102e70}
 #power form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}

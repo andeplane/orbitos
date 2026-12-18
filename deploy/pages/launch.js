@@ -5,6 +5,8 @@ import {typeLine} from './keyboard.js'
 import {deferredNet, listenForPairing, sendPairing} from './pairing.js'
 const $ = id => document.getElementById(id)
 const key = 'orbitos.pages.v1'
+const cpuPreference = 'orbitos.cpus'
+const allowedCpus = ['2', '4', '6']
 const latest = 7
 const version = disk => disk.desktop ?? 1
 const uid = () => crypto.randomUUID()
@@ -373,9 +375,12 @@ async function launch() {
   if (upgrading) {
     drives.push(await updateMedia(dir,at))
   }
+  const savedCpus = localStorage.getItem(cpuPreference)
+  const cpus = allowedCpus.includes(savedCpus) ? savedCpus : '2'
+  $('cpus').value = cpus
   const guest = vm = await createMachine({
     net:net ?? deferredNet, uuid:record.uuid, kind:'x86_64-q35', firmware:'uefi',
-    assets, memoryMib:2048, cpus:2, screen:'virtio',
+    assets, memoryMib:2048, cpus:Number(cpus), screen:'virtio',
     varsAt:at('uefi.fd'), disks:drives, smbiosStrings:upgrading ? updateCredentials() : []
   })
   $('machine').inert = true
@@ -434,6 +439,10 @@ async function selectDisk(directory) {
   },null)
   localStorage.setItem(key,JSON.stringify(current))
   await launch()
+}
+$('cpus').onchange=event=>{
+  const {value} = event.currentTarget
+  if (allowedCpus.includes(value)) localStorage.setItem(cpuPreference,value)
 }
 $('start').onclick=()=>locked(launch)
 $('shutdown').onclick=()=>vm?.shutdown().catch(report)

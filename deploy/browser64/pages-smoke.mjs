@@ -29,10 +29,10 @@ let downloads = 0, layers = 0, manifests = 0, updates = 0, desktop = 7
 const transfer=Promise.withResolvers()
 const sdk = `
 export const opfs = path => path
-export function createMachine({uuid,disks}) {
+export function createMachine({uuid,disks,cpus}) {
   const handlers = new Map()
   const emit = (name,data) => { for (const fn of handlers.get(name) ?? []) fn(data) }
-  window.fixture = {uuid, disk:disks[0].at, serial:text => emit('console',new TextEncoder().encode(text))}
+  window.fixture = {uuid, cpus, disk:disks[0].at, serial:text => emit('console',new TextEncoder().encode(text))}
   return {
     on(name,fn) {
       if (!handlers.has(name)) handlers.set(name,new Set())
@@ -129,6 +129,7 @@ try {
   assert.equal(first.desktop,desktop)
   assert.equal(first.release,published.update.sha256)
   assert.equal(first.hostfs,true)
+  assert.equal(await page.evaluate(()=>window.fixture.cpus),2)
   assert.deepEqual([manifests,updates],[1,0])
   const hash = await page.evaluate(async()=>{
     const {directory} = JSON.parse(localStorage.getItem('orbitos.pages.v1'))
@@ -243,6 +244,28 @@ try {
     await menu.locator('#shutdown').click()
     await start.waitFor()
     assert.equal(await page.locator('#state').textContent(),'Powered off')
+  }
+  for (const [choice, previous] of [['4',2],['6',4],['2',6]]) {
+    await power()
+    const cpus = menu.getByLabel('Virtual CPUs on next boot')
+    assert.equal(await cpus.inputValue(),String(previous))
+    if (proof && choice==='4') await page.screenshot({path:join(proof,'power-cpus.png')})
+    await cpus.selectOption(choice)
+    assert.equal(await page.evaluate(()=>window.fixture.cpus),previous)
+    await page.keyboard.press('Escape')
+    await shutdown()
+    if (choice==='6') {
+      // Reload while powered off to exercise the stored preference.
+      await page.reload()
+      await page.waitForSelector('#machine[inert]:not([hidden])',{state:'attached'})
+    } else {
+      await start.click()
+    }
+    await page.waitForFunction(choice=>window.fixture?.cpus===Number(choice),choice)
+    await page.evaluate(()=>window.fixture.serial('ORBIT_DESKTOP_READY_V1'))
+    await page.waitForSelector('body.running #machine:not([inert])')
+    assert.equal((await record()).uuid,first.uuid)
+    assert.equal(await installed(),'sample workspace')
   }
   await shutdown()
   assert.equal(await page.locator('#update').isVisible(),false)

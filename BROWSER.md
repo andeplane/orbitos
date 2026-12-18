@@ -64,6 +64,8 @@ The full VM needs OPFS, Web Locks, Wasm threads, service workers and cross-origi
 
 The Pages desktop starts in **Automatic** mode. It adapts to the tab and display density up to 1920 × 1200. For more detail, press **Ctrl+Alt+M** (**Control+Option+M** on Mac) and choose **Display on next boot → Sharper** for up to 2560 × 1600. **Faster** limits the screen to 1200 × 750 to reduce drawing work. Save, shut down and start OrbitOS to apply a change. The preference stays with the browser profile.
 
+The same menu offers **Virtual CPUs on next boot**. Choose 2, 4 or 6 and restart OrbitOS. The default is 2. A higher count gives Linux more CPUs for parallel workloads and can increase host CPU load.
+
 For a repeatable check, run these from the project root with Node 22 and Chrome. Set `CHROME` to your Chrome executable if it is outside the default install location.
 
 ```sh

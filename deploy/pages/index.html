@@ -100,11 +100,18 @@
           <a id="open-chatgpt" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open ChatGPT in this browser <span aria-hidden="true">↗</span></a>
           <a id="agent-guide" href="./docs/agents/" target="_blank" rel="noopener noreferrer">Sign in with ChatGPT or Claude Code <span aria-hidden="true">↗</span></a>
           <button id="full" type="button">Full screen</button>
-          <label class="quality">Display on next boot
+          <label class="boot-option">Display on next boot
             <select id="quality">
               <option value="auto">Automatic</option>
               <option value="fast">Faster</option>
               <option value="sharp">Sharper</option>
+            </select>
+          </label>
+          <label class="boot-option">Virtual CPUs on next boot
+            <select id="cpus">
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="6">6</option>
             </select>
           </label>
           <button id="shutdown" type="button">Shut down</button>
